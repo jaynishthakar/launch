@@ -1,0 +1,5 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {isApplication,applicationView,defaultWellfoundTab} from '../src/application-view.js';
+test('six submitted applications remain separate from an unsent saved lead',()=>{const jobs=[...Array.from({length:6},()=>({source:'wellfound',status:'applied',applied_at:'2026-11-12T11:34:17Z'})),{source:'wellfound',status:'new'}];assert.equal(jobs.filter(isApplication).length,6);assert.equal(jobs.filter(j=>applicationView(j,'saved')).length,1);assert.equal(defaultWellfoundTab(jobs,false),'applications');assert.equal(defaultWellfoundTab(jobs,true),'discover');});
+test('responses and interviews stay in applications while drafts remain leads',()=>{assert.equal(isApplication({status:'interview'}),true);assert.equal(isApplication({status:'response'}),true);assert.equal(isApplication({status:'archived',applied_at:'2026-11-12T11:34:17Z'}),true);assert.equal(isApplication({status:'draft'}),false);assert.equal(defaultWellfoundTab([{source:'wellfound',status:'draft'}],false),'discover');});

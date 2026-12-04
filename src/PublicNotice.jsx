@@ -1,0 +1,3 @@
+import React from 'react';
+export function PublicNotice(){return <section className="public-notice"><div><strong>Welcome to Launch.</strong><span>You’re viewing the public preview. Sign in to create and access your own application workspace.</span></div><a className="button primary" href="/auth/login" target="_top">Sign in</a></section>;}
+export function SignInPanel(){return <section className="panel sign-in-panel"><h2>Your next chapter starts here.</h2><p>Sign in to manage your profile, track applications and view your daily briefing. Each person’s records stay in their own workspace.</p><a className="button primary" href="/auth/login" target="_top">Open your workspace</a></section>;}

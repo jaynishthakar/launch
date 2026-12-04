@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "launch-development",
+  "main": "dist/worker.js",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": false,
+  "preview_urls": false,
+  "build": {"command": "node build.mjs", "watch_dir": ["src", "worker", "public"]},
+  "d1_databases": [{"binding": "DB", "database_name": "launch-development", "database_id": "local-development-only", "migrations_dir": "drizzle"}],
+  "workflows": [{"binding": "AGENT_WORKFLOW", "name": "launch-agent-development", "class_name": "LaunchAgentWorkflow"}],
+  "triggers": {"crons": []},
+  "vars": {"ENVIRONMENT": "development", "LOCAL_AUTH_USER": "developer@localhost", "AI_PROVIDER": "rules"},
+  "observability": {"enabled": true, "head_sampling_rate": 1, "redact_query_string": true, "logs": {"enabled": true, "invocation_logs": false}, "traces": {"enabled": false}}
+}

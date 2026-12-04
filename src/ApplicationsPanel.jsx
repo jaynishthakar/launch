@@ -1,0 +1,8 @@
+import React from 'react';
+import {isApplication} from './application-view.js';
+const appliedDate=value=>value?new Date(value).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric'}):'Date not recorded';
+export function ApplicationsPanel({state,openJob,go}){
+ if(!state||state.public_preview)return null;
+ const applications=state.jobs.filter(isApplication).sort((a,b)=>Date.parse(b.applied_at||0)-Date.parse(a.applied_at||0));
+ return <section className="panel personal-applications"><div className="panel-heading"><div><span className="eyebrow">YOUR SUBMITTED APPLICATIONS</span><h2>Your applications <span className="badge applied">{applications.length}</span></h2></div><button className="button secondary" onClick={()=>go('wellfound')}>View Wellfound →</button></div><p className="personal-direction">{state.profile.roles} · {state.profile.locations} · {state.profile.availability} · Class of {state.profile.graduation}</p>{applications.length?<div className="personal-application-grid">{applications.slice(0,6).map(j=><button className="personal-application" key={j.id} onClick={()=>openJob(j)} aria-label={'Review '+j.title+' at '+j.company}><span className="personal-company">{j.company}<span className={'badge '+j.status}>{j.source_status==='Pending'?'Applied · pending':j.status}</span></span><strong>{j.title}</strong><span className="personal-application-date">Applied {appliedDate(j.applied_at)}<span>↗</span></span></button>)}</div>:<p className="personal-direction">Your confirmed submissions appear here when account sync finds a receipt.</p>}</section>;
+}

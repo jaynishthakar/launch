@@ -1,0 +1,29 @@
+{
+  "name": "launch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test tests/*.test.mjs",
+    "preview": "node build.mjs && node preview.mjs",
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8766 --test-scheduled",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "configure:production": "node scripts/configure-production.mjs",
+    "check:deploy": "wrangler deploy --dry-run --outdir .local/dry-run",
+    "deploy:production": "wrangler deploy --config wrangler.production.json",
+    "verify:production": "node scripts/verify-production.mjs"
+  },
+  "dependencies": {
+    "jose": "^6.2.19",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "robots-parser": "^3.1.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.171.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

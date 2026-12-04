@@ -1,0 +1,15 @@
+{
+  "workerName": "launch-production",
+  "accountId": "",
+  "databaseName": "launch-production",
+  "databaseId": "",
+  "domain": "",
+  "accessTeamDomain": "",
+  "accessAudience": "",
+  "adminEmails": [],
+  "aiProvider": "rules",
+  "aiModel": "",
+  "aiInputUsdPerMillion": "",
+  "aiOutputUsdPerMillion": "",
+  "googleClientId": ""
+}

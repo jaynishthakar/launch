@@ -1,0 +1,7 @@
+# Copy to .dev.vars. No usable credentials are included here.
+AI_PROVIDER=rules
+# AI_MODEL=
+# AI_API_KEY=
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# TOKEN_ENCRYPTION_KEY=
