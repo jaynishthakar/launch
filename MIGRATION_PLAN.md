@@ -28,4 +28,4 @@ Use separate development and production D1 databases. Apply additive migrations 
 
 ## Current milestone status
 
-Audit, independent runtime, agent/automation and optional direct account integration code are implemented. Local tests, Cloudflare packaging, local D1/Workflow/Cron execution and real public source checks pass. Browser/mobile visual QA is blocked by the browser tool. Production account resources, Gemini secrets, live Gmail OAuth, data transfer, GitHub publication and public domain deployment remain pending. See VALIDATION.md for exact evidence and limits.
+Audit, independent runtime, agent/automation and optional direct account integration code are implemented. Local tests, Cloudflare packaging, local D1/Workflow/Cron execution and real public source checks pass. Browser/mobile visual QA is blocked by the browser tool. Production account resources, Gemini secrets, live Gmail OAuth, data transfer and public domain deployment remain pending. The migration is published to a separate GitHub review branch. See VALIDATION.md for exact evidence and limits.

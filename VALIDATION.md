@@ -21,7 +21,7 @@ Local checks performed on 4 December 2026. Production remains unconfigured and u
 | Live Gemini request | Not run | No user API key configured; adapters tested with deterministic responses |
 | Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; direct read-only protocol and dedup tested with mocks |
 | Private production data transfer | Not performed | Requires fresh old-Site export and independent authenticated workspace |
-| GitHub remote publication | Not performed | Migration prepared locally; no remote branch or production deployment changed |
+| GitHub review branch | Published | `cloudflare-migration` pushed to the requested repository; main and the live website unchanged |
 
 ## Real source results
 
