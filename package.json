@@ -10,8 +10,12 @@
     "db:local": "wrangler d1 migrations apply DB --local",
     "configure:production": "node scripts/configure-production.mjs",
     "check:deploy": "wrangler deploy --dry-run --outdir .local/dry-run",
-    "deploy:production": "wrangler deploy --config wrangler.production.json",
-    "verify:production": "node scripts/verify-production.mjs"
+    "deploy:production": "npm run deploy:backend && npm run deploy:pages",
+    "verify:production": "node scripts/verify-production.mjs",
+    "dev:pages": "node scripts/pages.mjs dev",
+    "check:pages": "wrangler pages functions build --build-output-directory dist/pages --outdir .local/pages-build",
+    "deploy:backend": "wrangler deploy --config wrangler.production.json",
+    "deploy:pages": "node scripts/pages.mjs deploy"
   },
   "dependencies": {
     "jose": "^6.2.19",

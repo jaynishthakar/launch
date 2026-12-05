@@ -1,11 +1,10 @@
 {
   "workerName": "launch-production",
+  "pagesProjectName": "launch-web",
   "accountId": "",
   "databaseName": "launch-production",
   "databaseId": "",
   "domain": "",
-  "accessTeamDomain": "",
-  "accessAudience": "",
   "adminEmails": [],
   "aiProvider": "rules",
   "aiModel": "",

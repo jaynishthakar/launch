@@ -1,3 +1,4 @@
+import {authenticateDevice} from './device-auth.js';
 import {createRemoteJWKSet, jwtVerify} from 'jose';
 
 const keysets = new Map();
@@ -12,6 +13,7 @@ export async function authenticate(request, env) {
   if (env.ENVIRONMENT === 'development' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && env.LOCAL_AUTH_USER) {
     return {id: 'local:' + env.LOCAL_AUTH_USER, email: env.LOCAL_AUTH_USER, admin: true};
   }
+  if ((env.AUTH_MODE || 'device') !== 'access') return authenticateDevice(request,env);
   const issuer = accessIssuer(env), token = request.headers.get('Cf-Access-Jwt-Assertion');
   if (!issuer || !env.ACCESS_AUD || !token) return null;
   try {

@@ -1,3 +1,4 @@
+import {handleDeviceAccess,DEVICE_HTML,DEVICE_JS} from './device-auth.js';
 import {authenticate,sameOriginJSON,readJSON,readText} from './auth.js';
 import {rateLimit,getSetting,setSetting} from './operations.js';
 import {startRun} from './agent/orchestrator.js';
@@ -17,12 +18,14 @@ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Co
 function reply(data,status=200,type='application/json'){return new Response(type==='application/json'?JSON.stringify(data):data,{status,headers:{...headers,'Content-Type':type+'; charset=utf-8'}});}
 export default {async fetch(request,env,ctx){
  const url=new URL(request.url), path=url.pathname;
- const identity=await authenticate(request,env),owner=identity?.id;
  try {
+ const identity=await authenticate(request,env),owner=identity?.id;
  if(path==='/healthz')return reply({ok:true,service:'launch'});
- if(path==='/auth/login')return identity?Response.redirect(url.origin+'/',302):reply({error:'Sign-in requires a Cloudflare Access application protecting this hostname. Ask the administrator to complete Access setup.'},503);
+ if(path==='/auth/login')return identity?Response.redirect(url.origin+'/',302):reply(DEVICE_HTML,200,'text/html');
+ if(path==='/auth/device.js'&&request.method==='GET')return reply(DEVICE_JS,200,'text/javascript');
+ if(['/auth/device','/auth/logout'].includes(path))return await handleDeviceAccess(request,env);
  if(path.startsWith('/auth/gmail/')){
-  if(!identity)return reply({error:'Sign in before connecting Gmail.'},401);
+  if(!identity)return reply({error:'Unlock this device before connecting Gmail.'},401);
   if(request.method!=='GET')return reply({error:'Method not allowed'},405);
   try{return path==='/auth/gmail/start'?await beginGmailAuth(request,env,identity):path==='/auth/gmail/callback'?await finishGmailAuth(request,env,identity):reply({error:'Not found'},404);}catch{return reply({error:'Gmail connection failed. Check OAuth configuration and reconnect.'},400);}
  }
@@ -39,7 +42,7 @@ export default {async fetch(request,env,ctx){
   const run=await startRun(env,{id:'event-'+input.event_id,objective:'discover',trigger:'webhook'});return reply({run_id:run.id,status:run.status},202);
  }
  if(['/api/agent/runs','/api/agent/run','/api/automation','/api/connections','/api/restore'].includes(path)||path.startsWith('/api/agent/runs/')){
-  if(!identity)return reply({error:'Sign in to access your workspace.'},401);
+  if(!identity)return reply({error:'Unlock this device to access your workspace.'},401);
   if(!env.DB)return reply({error:'Storage is unavailable'},503);
   if(request.method==='POST'&&!sameOriginJSON(request))return reply({error:'Same-origin JSON requests required'},403);
   if(request.method==='POST'&&!await rateLimit(env.DB,'operation:'+owner,{limit:20}))return reply({error:'Rate limit exceeded'},429);
@@ -80,7 +83,7 @@ export default {async fetch(request,env,ctx){
   if(rpc.method==='server/discover')return answer({supportedVersions:['2026-07-28'],capabilities:{tools:{}}});
   if(rpc.method==='tools/list')return answer({tools:[{name:'refresh_wellfound',description:'Refresh Launch’s shared cache of public Wellfound listings. Resumable batches; never submits applications or edits personal records.',inputSchema:{type:'object',properties:{},additionalProperties:false}},{name:'wellfound_status',description:'Read the automatic Wellfound collector status and source coverage.',inputSchema:{type:'object',properties:{},additionalProperties:false}},...accountTools,{name:'refresh_github',description:'Refresh public listings from Launch’s six configured GitHub repositories. Respects a two-hour cache and never applies to jobs or edits personal records.',inputSchema:{type:'object',properties:{},additionalProperties:false}},{name:'github_status',description:'Read repository discovery coverage, errors and a sample of India/remote technical internships matching the configured 2028 graduation preferences. Source-reported eligibility needs verification.',inputSchema:{type:'object',properties:{},additionalProperties:false}}]});
   if(rpc.method==='tools/call'){
-   if(!owner)return answer({isError:true,content:[{type:'text',text:'Sign in to use the Site tools.'}]});
+   if(!owner)return answer({isError:true,content:[{type:'text',text:'Unlock this device to use the workspace tools.'}]});
    try{
     if(!await rateLimit(env.DB,'mcp:'+owner,{limit:30}))throw Error('Tool rate limit exceeded.');
     if(['refresh_github','github_status'].includes(rpc.params?.name)){
@@ -109,10 +112,10 @@ export default {async fetch(request,env,ctx){
   if(!env.DB)return reply({error:'Discovery storage is unavailable.'},503);
   return reply(path==='/api/github/feed'?await readGithubFeed(env.DB):await readFeed(env.DB));
  }
- if(['/api/github/sync','/api/wellfound/sync'].includes(path))return reply({error:'Use the authenticated Automation controls to start a background refresh.'},405);
+ if(['/api/github/sync','/api/wellfound/sync'].includes(path))return reply({error:'Use the private Automation controls to start a background refresh.'},405);
  if(!owner){
   if(request.method==='GET'&&path==='/api/state'){const preview=initial();return reply({...preview,summary:summary(preview),today:today(),revision:0,public_preview:true});}
-  return reply({error:'Sign in to access your application records.'},401);
+  return reply({error:'Unlock this device to access your application records.'},401);
  }
  try{
   if(!env.DB)throw Error('Database binding unavailable.');

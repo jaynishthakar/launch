@@ -11,3 +11,4 @@ node_modules/
 wrangler.production.json
 deployment.settings.json
 backups/
+wrangler.pages.production.json

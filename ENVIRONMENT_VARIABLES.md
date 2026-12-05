@@ -8,13 +8,16 @@ Never put real secrets in this document, Git, browser JavaScript, URLs or shell 
 | --- | --- | --- |
 | `ENVIRONMENT` | `production`; local configuration uses `development` | No |
 | `APP_ORIGIN` | Owned HTTPS origin without path; used for OAuth | No |
-| `ACCESS_TEAM_DOMAIN` | Team hostname ending `.cloudflareaccess.com`, without scheme | No |
-| `ACCESS_AUD` | Access application's Audience tag | No |
-| `ADMIN_EMAILS` | Comma-separated administrator emails, verified against signed identity | No |
+| `AUTH_MODE` | `device` for the personal deployment | No |
+| `OWNER_ACCESS_KEY` | Password-manager-generated random access key, 32–256 characters; required for private workspace only | Yes |
+| `ADMIN_EMAILS` | Owner email label; the first address identifies the personal owner, without Google login | No |
 | `DB` | Wrangler D1 binding; not an environment secret | Binding |
-| `AGENT_WORKFLOW` | Workflow binding to `LaunchAgentWorkflow` | Binding |
+| `AGENT_WORKFLOW` | Backend Workflow binding to `LaunchAgentWorkflow` | Binding |
+| `BACKEND` | Pages service binding to the private Worker; no secrets in Pages | Binding |
 
-The production configuration generator obtains these from local `deployment.settings.json`. The template contains no account ID, domain or credentials. The original workspace's ignored settings file has the user's supplied domain and chosen Gemini provider; Cloudflare account ID, independent database ID and Access settings still need actual account setup.
+The production configuration generator obtains non-secret settings and bindings from local `deployment.settings.json`. The template contains no account ID, domain or credentials. The local settings contain the selected application subdomain, independent account/database IDs, proposed Pages project name and Gemini configuration. Pages project creation is still pending. The Pages config is generated at `.local/pages-production/wrangler.jsonc`; it contains only account/project metadata and the service binding.
+
+Generate the owner access key in a password manager and enter it through Wrangler's hidden secret prompt or the Worker dashboard. Never paste it in chat or save it in deployment settings. Without it, public listings still work and private unlocking returns a setup error. Changing this secret revokes all device sessions; **Lock device** revokes only the current session. No Google or Cloudflare Access account is required to browse.
 
 ## AI inference
 

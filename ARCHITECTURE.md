@@ -2,12 +2,12 @@
 
 ## Runtime
 
-The production application is one independently owned Cloudflare Worker. React, CSS, SVGs and landscape JPEGs are bundled with its API. All browser calls are same-origin; the same frontend works on localhost, a development hostname and the production domain. There is no Sites runtime, ChatGPT identity, conversation, subscription, scheduler or browser dependency.
+The production application uses a Cloudflare Pages entrypoint connected to one independently owned Worker through a service binding. React, CSS, SVGs and landscape JPEGs are bundled with its API. All browser calls are same-origin; the same frontend works on localhost, a development hostname and the production domain. There is no Sites runtime, ChatGPT identity, conversation, subscription, scheduler or browser dependency.
 
 ```mermaid
 flowchart LR
-  Browser --> Access[Cloudflare Access]
-  Access --> Worker[UI and API Worker]
+  Browser --> Pages[Pages public entrypoint]
+  Pages -->|private service binding| Worker[UI and API Worker]
   Worker --> D1[(D1)]
   Worker --> Workflow[Launch agent Workflow]
   Cron[Cron Triggers] --> Workflow
@@ -28,7 +28,8 @@ Workflows can be initiated by a user action, a signed discovery webhook or Cloud
 | --- | --- |
 | `src/` | Existing product UI; `Automation.jsx` adds task history and migration import |
 | `worker/index.js` | HTTP routes, validation, scoping, static assets, compatible tool endpoint |
-| `worker/auth.js` | Access JWT signature/issuer/audience/expiry validation; loopback-only explicit local identity |
+| `pages/worker.js` | Forward the original request to the private Worker without inventing identity |
+| `worker/auth.js`, `worker/device-auth.js` | Anonymous public feeds, hashed owner device sessions and loopback-only local development identity |
 | `worker/agent/orchestrator.js` | Objective management, eligible tools, decisions, checkpointing and completion |
 | `worker/agent/tools.js` | Fixed public collectors, owner-only Gmail sync and saved briefing |
 | `worker/agent/providers.js` | Provider-specific inference adapters behind one decision contract |
@@ -50,7 +51,7 @@ No tool can submit job applications, send email, modify Gmail labels, run shell 
 
 ## Data and ownership
 
-Public tables retain the original Wellfound/GitHub source facts and coverage. `application_state` remains a revision-controlled document keyed by independently validated Access subject. Extra tables record run/step history, network policies, API limits, OAuth state, encrypted connections, runtime settings and daily briefing snapshots. Users see their own execution history; admins may inspect system history. Admin status comes from the configured email allowlist after JWT verification.
+Public tables retain the original Wellfound/GitHub source facts and coverage. `application_state` remains a revision-controlled document keyed by the stable owner identity after device-session validation. Extra tables record run/step history, network policies, API limits, OAuth state, encrypted connections, runtime settings and daily briefing snapshots. Users see their own execution history; admins may inspect system history. The personal owner is an admin; its label comes from the first configured owner email. It is configuration, not Google authentication.
 
 Private export/import preserves source IDs, applied/interview timestamps, verified evidence, notes, inbox links, review state and historical sync metadata. It does not copy credentials or claim an imported historical check is a connected account. Nonempty workspaces cannot be overwritten. Concurrent edits use optimistic revision checks. D1 batches are bounded; failed source fetches retain the public cache.
 
@@ -58,17 +59,17 @@ Gmail reads bounded pages from an overlapping window with a persistent paginatio
 
 ## Infrastructure selection
 
-Workers + D1 + Workflows + Cron cover the current product. Pages would add a second deployment and cross-origin concerns without benefit. R2 is unnecessary until actual file uploads/archive objects exist. KV is not needed for this data volume. A separate Queue adds no demonstrated benefit over durable Workflow initiation. Durable Objects are unnecessary for current leases and non-real-time operations. These are evaluated omissions, not missing placeholder integrations.
+Pages + Workers + D1 + Workflows + Cron cover the current product. Pages supports an externally managed DNS subdomain, which the user prefers. Its advanced-mode Worker forwards every original request over a service binding, keeping browser calls same-origin. The backend has no public route, workers.dev or preview URL; it still owns Workflows and Cron because Pages cannot define those runtimes. R2 is unnecessary until actual file uploads/archive objects exist. KV is not needed for this data volume. A separate Queue adds no demonstrated benefit over durable Workflow initiation. Durable Objects are unnecessary for current leases and non-real-time operations. These are evaluated omissions, not missing placeholder integrations.
 
 ## Security and observability
 
-JWT headers from the old platform and unverified email headers are ignored. Private APIs verify identity, method, JSON type, origin and request size; state-changing operations have D1-backed rate limits. Source requests use fixed paths, deny redirects, respect robots and request spacing, and cap response bytes. HTML is never injected into React. API provider origins are fixed and use secrets only on the server. AES-GCM encrypts Gmail refresh tokens with the owner ID as associated data; changing the key requires a deliberate re-encryption/reconnect procedure.
+Device mode ignores platform identity headers, Access JWTs and unverified email headers. A random owner key of at least 32 characters is stored only as a backend secret. Same-origin HTTPS JSON unlock requests are rate limited. Only hashes of the random device token and key fingerprint are persisted in D1; the cookie is HttpOnly, Secure, SameSite=Lax and host-scoped. Sessions expire after 90 days; logout revokes one session and rotating the owner key revokes all existing sessions. The unlock key is never stored in browser local storage. Public listings need no key. Private records, run controls and Gmail require unlocking. The legacy Access verifier remains available only when AUTH_MODE is explicitly access; it is not configured for this personal deployment. Private APIs verify identity, method, JSON type, origin and request size; state-changing operations have D1-backed rate limits. Source requests use fixed paths, deny redirects, respect robots and request spacing, and cap response bytes. HTML is never injected into React. API provider origins are fixed and use secrets only on the server. AES-GCM encrypts Gmail refresh tokens with the owner ID as associated data; changing the key requires a deliberate re-encryption/reconnect procedure.
 
 Operational logs contain selected event/run/tool/status fields, never request headers or token-bearing provider responses. D1 run history includes tool names, reasons, attempts, summaries, status and reserved resources. The Wrangler configuration disables invocation logs and tracing, and redacts query strings to avoid storing OAuth query codes. Execution history and D1 Time Travel support investigations and recovery; see `DEPLOYMENT.md`.
 
 ## API contract
 
-Original `/api/state`, profile, jobs, import, inbox review, report and export routes remain. Feed GETs are read-only; old public `/sync` routes return 405. Authenticated `/api/agent/run` starts work; `/api/agent/runs` and `/api/agent/runs/:id` expose scoped history. `/api/automation` is admin-only. `/api/connections` exposes only the caller's non-secret connection metadata. `/api/restore` imports validated old exports. `/auth/gmail/start` and `/auth/gmail/callback` implement OAuth. `/api/events` requires timestamped HMAC and an idempotency ID. `/mcp` retains existing tool contracts using Access authentication; refresh tools now return queued run IDs.
+Original `/api/state`, profile, jobs, import, inbox review, report and export routes remain. Feed GETs are read-only; old public `/sync` routes return 405. Authenticated `/api/agent/run` starts work; `/api/agent/runs` and `/api/agent/runs/:id` expose scoped history. `/api/automation` is admin-only. `/api/connections` exposes only the caller's non-secret connection metadata. `/api/restore` imports validated old exports. `/auth/gmail/start` and `/auth/gmail/callback` implement OAuth. `/api/events` requires timestamped HMAC and an idempotency ID. `/mcp` retains existing tool contracts using owner device-session authentication; refresh tools now return queued run IDs.
 
 ## References checked during implementation
 

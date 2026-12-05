@@ -1,126 +1,127 @@
 # Launch deployment and recovery
 
-Status updated 5 December 2026: Cloudflare login is verified. Separate independent production/development D1 databases have been created and initialized with all four migrations. The original Site, its database and tasks remain unchanged. DNS, Access and public deployment are still pending; public deployment requires the user's approval.
+Status updated 5 December 2026: independent development and production D1 databases have all five migrations. Public listings require no sign-in. The old DNS provider and existing website records stay in place. No application has been published. Cloudflare rejected creation of the empty Pages project with API error 8000000; a follow-up read found no Pages projects and no Workers. Resolve project creation before proceeding.
 
-Run commands from the application repository: `dashboard/` in the original workspace, repository root after cloning the independent GitHub repository. Use Node 22.13+ and the checked-in lockfile.
+Use Node 22.13+ and the checked-in lockfile. Run commands from the independent repository root.
 
-## Current next steps
+## 1. Keep existing DNS and prepare Pages
 
-The selected account has no domain zone or Access application yet. Account/database IDs are saved only in ignored local settings and resource-only Wrangler configs in `.local/`. Both cloud databases have four recorded migrations; the new production database has zero personal workspaces. No Worker or cron schedule has been deployed.
+Use an application subdomain such as `launch.<owned-domain>`. Pages supports an external DNS CNAME for a subdomain; an apex Pages domain requires Cloudflare nameservers. Do not continue the domain-zone activation or change nameservers for this setup. Keep existing records, including other websites, mail and verification records.
 
-In the dashboard, onboard the owned domain on the intended plan, preserve existing DNS records, and follow the assigned nameserver instructions at the registrar. Then enable Zero Trust, choose the intended team name and Free plan if suitable, and create a Self-hosted Access application for the intended hostname with an Allow policy limited to the owner email. Record the team domain and Audience (AUD) tag; these are configuration values, not API secrets. Do not send API keys, OAuth tokens or payment details in chat. Gemini and optional Gmail secrets remain separate deployment gates.
+1. Open [Cloudflare Workers & Pages](https://dash.cloudflare.com/) in the intended account.
+2. Open **Create application → Pages**. Prepare a Direct Upload project. Do not upload or publish an application until approved. If the dashboard requires deployment to continue, stop at that step and report the options shown.
+3. The proposed project name is in ignored deployment settings. The actual project name and assigned `*.pages.dev` hostname must be confirmed before constructing the DNS target. No hostname was successfully reserved by the failed CLI request.
+4. The CLI's `pages project create` now automatically delegates some new projects to Workers and can attempt deployment. For this architecture, use its verified Pages-only creation mode: `npx wrangler pages project create <project-name> --production-branch main --force`. Here `--force` bypasses delegation; it does not overwrite a project. Do not retry the known account error unchanged. Resolve it in the dashboard or with Cloudflare support first.
 
-## 1. Prepare the accounts and domain
+Pages hosts the public entrypoint; a service binding forwards requests to a Worker with no public routes, workers.dev or preview URLs. The backend retains D1, Workflows and Cron. [External-DNS custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/), [service bindings](https://developers.cloudflare.com/pages/functions/bindings/).
 
-1. Sign into the intended Cloudflare account at [Cloudflare dashboard](https://dash.cloudflare.com/). The supplied account email is recorded only in ignored local deployment settings.
-2. Choose **Add a domain / Add a site**, enter the owned domain, review existing DNS and select the intended plan. Do not purchase a domain or paid plan as part of an automated setup.
-3. If the domain is not already active on Cloudflare, change nameservers at its registrar to the exact values Cloudflare supplies. Preserve existing mail/MX/TXT records. Wait for the zone to become Active. Do not replace existing website records without a cutover decision.
-4. In **Compute (Workers) → Workers & Pages**, plan an independent Worker. In **Storage & Databases → D1**, create a new database for production and a separate one for any hosted development environment. Record the real account and database IDs; never reuse the old Sites-managed database ID.
-
-## 2. Configure independent sign-in first
-
-1. Open **Zero Trust / Cloudflare One** and select a team name if none exists.
-2. In **Access → Applications**, add a **Self-hosted** application for the chosen hostname. Start by protecting the whole hostname so the personal tracker is private.
-3. Add an **Allow** policy for your own email, or explicitly intended users. Use email one-time PIN or an identity provider you control. Do not create an Everyone/Bypass policy for private APIs.
-4. Record the team domain and application's **Audience (AUD)** tag. The Worker verifies Access's signed JWT, not arbitrary identity headers. Add your email to `adminEmails` for source refresh/pause controls.
-5. Keep `workers_dev` and preview URLs disabled in production. Ensure any alternate hostname has the same Access policy or no route. A whole-host Access policy means public preview routes also require sign-in; the application's public preview contract remains available if a carefully scoped public-read policy is added later.
-
-## 3. Configure and validate locally
+## 2. Validate and configure
 
 ```powershell
 npm ci
 npm test
 npm run db:local
-npm run dev
+npm run dev:pages
 ```
 
-Open the localhost URL Wrangler prints. This is a real local Worker/D1/Workflow runtime with a loopback-only development identity. `npm run preview` is a lighter persistent SQLite preview; it intentionally cannot execute Workflows. Development has no automatic cron schedule. `--test-scheduled` permits explicit local scheduled-handler testing.
+Open `http://127.0.0.1:8767`. This uses the real local Pages/Worker/D1/Workflow runtime with a loopback-only development identity and persistent local data. Build again after source changes; the Pages runner uses prebuilt backend code to avoid Wrangler's multi-config build-directory issue. `npm run dev` runs only the backend at port 8766; stop it before starting the complete Pages runtime. `npm run preview` is a lightweight persistent SQLite preview without Workflow execution. Local development has no automatic cron.
 
-Copy `deployment.settings.example.json` to ignored `deployment.settings.json` if it does not exist. Fill in the real account, independent D1, owned domain, Access team/AUD and admin email. Keep the chosen provider/model/prices there. Then:
+Copy `deployment.settings.example.json` to ignored `deployment.settings.json` if needed. Set the account, independent D1, Worker and Pages project names, application subdomain and owner email. The owner email is a configuration label, not Google sign-in. Set provider/model/prices deliberately. Then run:
 
 ```powershell
 npm run configure:production
 npm run check:deploy
+npm run check:pages
 npx wrangler deploy --config wrangler.production.json --dry-run
 ```
 
-The last two commands validate/package without publishing. The production generator refuses missing required fields. For a hosted staging environment, make a separate settings/config file with its own Worker, database, Workflow, Access AUD, hostname and secrets; do not share production data or cron schedules.
+The generator writes the private backend config and `.local/pages-production/wrangler.jsonc`. Pages requires a standard-named config in its working directory; `scripts/pages.mjs` supplies that directory. The Pages config contains only account/project metadata and a service binding, with no provider or owner secrets. Validation does not publish.
 
-## 4. Authenticate and configure secrets
+## 3. Personal access and secrets
 
-```powershell
-npx wrangler login
-npx wrangler whoami
-```
+No Google sign-in or Cloudflare Access setup is required. Anyone with the URL can browse public listings. Applications, profile, email summaries, exports and administrative controls remain private because a personal domain is still publicly reachable.
 
-Complete the official Cloudflare authorization in your browser and confirm the selected account. Do not paste credentials into chat. Wrangler authentication was verified on 5 December 2026 for the intended account. The saved OAuth authorization can manage Workers/D1 and read zones, but Access setup requires dashboard access; Access is not enabled yet. Cloudflare resource creation is not a substitute for approving public deployment.
+For private features, generate a random 32–256 character owner key in a password manager. Configure it as a backend secret, never a Pages variable, repository file, command argument or chat message. Enter it once at **Unlock this device** on the deployed HTTPS site. The HttpOnly secure session lasts up to 90 days. **Lock device** revokes that session; rotating the owner key revokes all sessions. No key is stored in browser local storage. Without this optional private-access configuration, the public site still operates and unlocking reports that setup is incomplete.
 
-Enter provider secrets using hidden prompts:
+Wrangler's `secret put` can offer to create/upload a Worker when it does not exist yet. Do not accept that before public deployment approval. After approval, add secrets through the Worker dashboard or Wrangler's hidden prompt as part of the approved release:
 
 ```powershell
+npx wrangler secret put OWNER_ACCESS_KEY --config wrangler.production.json
 npx wrangler secret put AI_API_KEY --config wrangler.production.json
 ```
 
-For Gmail, also add `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY` in the same way. Do not activate billable services without reviewing their terms and costs. Cloudflare may require an appropriate plan for selected runtime limits; account provisioning must confirm availability rather than assuming it.
+Gemini is the chosen model adapter, but no real key/request is configured yet. Discovery also supports the explicit `rules` planner without model fees. Choose that setting before deploying without a Gemini key; a configured model with a missing key reports failure and does not silently fall back. Review model availability, prices and platform plan requirements before activation; never enable paid billing without approval.
 
-## 5. Optional Gmail OAuth setup
+## 4. Optional Gmail consent
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), select/create your own project and enable **Gmail API**.
-2. Configure **Google Auth Platform / OAuth consent**, audience and your test users as applicable.
-3. Create an OAuth **Web application** client. Register exactly `<APP_ORIGIN>/auth/gmail/callback` as an authorized redirect URI.
-4. Put the client ID into local deployment settings and the secret into the Worker secret store. Add the encryption secret described in `ENVIRONMENT_VARIABLES.md`.
-5. Review Google's requirements for restricted Gmail read scopes and Testing-mode token expiration. Personal testing and a generally available production OAuth application have different verification requirements.
-6. After deployment and Access sign-in, open **Accounts → Connect read-only Gmail**. Verify the Google mailbox before granting access. Run **Automation → Check connected Gmail** and verify the imported counts and original message links. Imported historical mail is not proof of a live connection.
+Gmail setup is separate from browsing or device unlocking. Skip it if email syncing is not wanted.
 
-## 6. Deploy only after approval
+1. In [Google Cloud Console](https://console.cloud.google.com/), enable Gmail API and configure the consent audience/test users.
+2. Create an OAuth Web application client with redirect URI exactly `<APP_ORIGIN>/auth/gmail/callback`.
+3. Add `GOOGLE_CLIENT_ID` to deployment settings and backend secrets `GOOGLE_CLIENT_SECRET` and `TOKEN_ENCRYPTION_KEY`. The encryption key is random 32 bytes encoded base64url; preserve it securely for recovery.
+4. Review Google's restricted-scope verification and Testing-mode refresh-token expiration requirements. Do not promise unattended mail sync until these are resolved for the intended account.
+5. On the deployed custom hostname, unlock the device, open **Accounts → Connect read-only Gmail**, verify the mailbox, and grant consent. Only `gmail.readonly` is requested. Run a check and verify evidence, counts and links. No mail is sent or relabeled.
 
-Before the first publish, review the generated config, Access policy, provider model/cost settings and target hostname. Apply schema to the new database, then deploy:
+## 5. Publish only after approval
+
+Review the generated configs, confirmed Pages project and target hostname, selected provider, secrets and plan before requesting approval. New databases are independent of old Sites resources. Apply additive schema and deploy the backend followed by Pages:
 
 ```powershell
 npx wrangler d1 migrations apply DB --remote --config wrangler.production.json
 npm run deploy:production
 ```
 
-Do not run those commands against the old Sites resources. The generated configuration includes the custom-domain route and Cron Triggers. A Custom Domain can also be added through **Workers & Pages → Worker → Settings → Domains & Routes → Add → Custom Domain**. Enter the owned hostname, then confirm it after approval. Cloudflare provisions the required DNS/certificate; check for conflicting existing CNAME records and do not delete them without authorization. [Official custom-domain instructions](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
+The backend has no public route. Its Cron Triggers can start immediately after backend deployment, so select a working model configuration first. Keep automation paused in D1 during secret setup if needed. The Pages project must already exist, or Wrangler may attempt to create/delegate it. The deploy runner must not be used to reserve a project before approval.
 
-Production schedules are stored in configuration: discovery `0 */2 * * *` (every two hours UTC), connected Gmail `0 * * * *`, briefing `30 14 * * *` (20:00 Asia/Kolkata). Cron starts durable instances; source work runs in Workflows. Check **Worker → Settings → Trigger Events / Cron Triggers**, and **Workflows → selected workflow → Instances**. Allow Cloudflare's trigger propagation time before diagnosing a newly saved schedule as broken.
+After approved publication:
 
-## 7. Import the old private workspace
+1. Open **Workers & Pages → your Pages project → Custom domains → Set up a custom domain**.
+2. Enter the application subdomain. Associate it in Pages before editing external DNS; a CNAME alone can cause a 522 error.
+3. In the EXISTING DNS provider, add one CNAME. Name is the application label, e.g. `launch`; Target is the exact assigned Pages hostname, without `https://` or a path; TTL Auto/default. Some providers need the full hostname instead of the label. Do not guess the Pages target.
+4. Leave nameservers and other records unchanged. Wait for Pages to show domain/certificate Active, then verify HTTPS.
 
-While signed into the original Site, open Profile and **Export tracker**. Keep that file private. In the independently authenticated empty Launch workspace, open Accounts, choose the JSON export and **Import into empty workspace**. Validate the displayed application/inbox counts, original dates, statuses and evidence. An import cannot overwrite a nonempty workspace. Direct copying of the old owner key is unsupported. Public listings can be recollected.
+## 6. Automatic jobs and data transfer
 
-Keep the old Site and tasks until the new application passes verification. Pausing old schedules, removing old hosting or deleting data requires separate explicit approval.
+Backend schedules are deployment configuration:
 
-## 8. GitHub and reproducible updates
+| Operation | Cron in UTC | Behavior |
+| --- | --- | --- |
+| Public discovery | `0 */2 * * *` | Every two hours; durable source collection |
+| Gmail | `0 * * * *` | Hourly, connected mailboxes only |
+| Saved briefing | `30 14 * * *` | Daily at 20:00 Asia/Kolkata |
 
-The target GitHub repository was inspected and initially contained only a README. A separate local checkout is prepared to preserve the old Site Git history. No remote branch is overwritten. Exclude `.local`, `.wrangler`, data exports, secrets, legacy deployment archives and the old `.openai` configuration from the independent repository.
+The browser, local computer and ChatGPT are not triggers. Inspect **Worker → Settings → Trigger Events / Cron Triggers** and **Workflows → selected workflow → Instances**. Allow trigger propagation time. Automation pause prevents new scheduled initiations; inspect existing instances separately.
 
-CI runs lockfile installation, tests and a Wrangler dry run for pushes/PRs. A manual production workflow uses a protected GitHub **production** environment and `workflow_dispatch`; configure environment secrets `CLOUDFLARE_API_TOKEN` and `LAUNCH_DEPLOYMENT_SETTINGS` (JSON matching the settings template). Use a scoped Cloudflare token authorized for the selected Worker, D1, Workflows and zone; never give repository collaborators a global API key. Runtime Gemini/Gmail secrets remain in Cloudflare, not in the build artifact. The production environment should require a human reviewer.
+Export the private tracker from the old signed-in Site. Keep the export private. Unlock the independent workspace, open Accounts and import into the EMPTY workspace. Verify record counts, original dates, statuses, notes, evidence and inbox chronology. Imports cannot replace a nonempty workspace. Public listings can be recollected. Keep the old Site, data and scheduled tasks until all production gates pass; retirement requires separate approval.
 
-Alternatively use **Worker → Settings → Build** to connect GitHub and configure install/build/deploy commands and branch rules. Choose one production publishing mechanism, and keep production deployment gated. Do not enable push-to-production until the user approves that behavior. [Workers Builds configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+## 7. GitHub and updates
 
-## 9. Verify and monitor
+The migration is on the separate `cloudflare-migration` review branch. CI installs the lockfile, runs tests and validates both bundles. Production publishing uses manual `workflow_dispatch` and a protected GitHub `production` environment with a human reviewer. Configure `CLOUDFLARE_API_TOKEN` and `LAUNCH_DEPLOYMENT_SETTINGS`; scope the token to the intended Pages, Worker, D1 and Workflow resources. Runtime owner/model/Gmail secrets remain only in the backend's secret store.
 
-- Run `npm run verify:production -- https://<owned-hostname>` for HTTPS reachability. An Access redirect still requires authenticated browser checks.
-- Verify your signed-in private records and sign-in isolation using another intended account. Spoofed identity headers must not grant access.
-- In Automation, start discovery, inspect completed steps, checked times, counts and honest partial/error coverage. Confirm original source URLs and no automatic application submission.
-- Verify one real Gemini selection with the configured key. Adapter mocks are not a live provider check.
-- Verify read-only Gmail, deduplication and mailbox identity separately. No send/label permissions should exist.
-- Prepare a briefing and check the saved `daily_reports` row and execution history.
-- Observe a scheduled instance while the browser and local dev server are closed. Confirm D1 results persist and a later instance resumes a partial scan.
-- Inspect **Worker → Observability / Logs**, **Workflows → Instances** and scoped D1 run/step records. Use `npx wrangler tail --config wrangler.production.json` for live operational events. Do not enable logging of OAuth callback query strings, authorization headers or provider response bodies.
-- Check desktop/mobile layout and keyboard controls. Verify the custom domain's valid certificate and Access policy on every alternate hostname.
+Do not enable automatic production publication on push without approval. Keep generated configs, `.local`, `.wrangler`, data exports, credentials and old `.openai` hosting files out of Git. Use separate Worker, Pages project, D1, Workflow and hostname for hosted staging; do not bind a preview to production private data.
 
-These production gates are not fulfilled by a local test or successful build. Do not declare the migration complete until all relevant live checks pass.
+## 8. Verify and monitor
 
-## 10. Backup, rollback and recovery
+- Run `npm run verify:production -- https://<application-subdomain>` for public reachability and anonymous private-route denial.
+- Browse with a clean browser: listings should load without sign-in, private exports and controls must remain unavailable.
+- Unlock, import data and verify persistence. Lock, verify access is removed, then unlock again. Check mobile/desktop layout and keyboard controls.
+- Run discovery and inspect source timestamps, tool steps, counts, partial/error coverage and original source links.
+- Verify one live Gemini decision if configured. Adapter mocks are not a live request check. Verify Gmail separately if enabled.
+- Save a briefing and check execution history and the saved report.
+- Observe a scheduled cloud instance while browsers and local processes are closed; verify a later instance continues persisted source cursors.
+- Inspect **Worker → Observability / Logs**, **Workflows → Instances** and D1 run/step records. `npx wrangler tail --config wrangler.production.json` follows selected operational logs. Never log authorization headers, owner keys, mail bodies or OAuth callback query strings.
 
-D1 [Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) is automatic on production-backend databases; retention depends on the plan. Before schema or bulk-data changes, record a bookmark with `npx wrangler d1 time-travel info <database-name>` and export to a private, ignored backup path:
+A successful local build does not fulfill production verification. Browser/mobile visual QA remains unverified because the browser tool failed.
+
+## 9. Backup and recovery
+
+Before production schema/bulk changes, obtain a [D1 Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/) bookmark and export into an ignored private path:
 
 ```powershell
+npx wrangler d1 time-travel info <database-name>
 npx wrangler d1 export DB --remote --config wrangler.production.json --output backups/launch-before-change.sql
 ```
 
-Keep encrypted offline copies and the encryption key separately. SQL exports contain private records and encrypted tokens; never commit them. Restoring changes data and requires approval. Prefer restoring an export into a separate recovery database and validating counts before switching the Worker binding. Time Travel restore to an approved bookmark is an alternative; record the current bookmark first. Code rollback via Wrangler does not undo SQL migrations.
+Retention depends on plan. Keep encrypted offline copies and the Gmail encryption key separately. Backups contain private data; never commit them. Restoration needs approval. Prefer restoring into a separate database, validating counts, then changing the binding. Code rollback does not undo SQL: recover the backend with Wrangler deployments/rollback and the Pages deployment through its dashboard, checking compatibility with the retained schema.
 
-To recover agent work, inspect the run and Workflow instance first. Successful D1 tool checkpoints avoid duplicate effects on step retries; source TTLs/leases and stable listing/message IDs make a new authorized run safe. Workflows have platform retention limits; after an unrecoverable instance, start a new run to continue persisted source cursors. Pause new initiations in Automation during maintenance. D1 failure or token decryption failure must surface as an error, not an empty successful mailbox.
+For stuck work, inspect the Workflow instance and D1 run before retrying. Successful checkpoints, source leases/TTLs and stable source/message IDs prevent duplicate effects. After an unrecoverable instance, a new authorized run can continue stored source cursors. Missing storage or failed token decryption must remain visible errors.
