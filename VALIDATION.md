@@ -1,6 +1,6 @@
 # Migration validation
 
-Local checks performed on 4 December 2026. Production remains unconfigured and unpublished.
+Local checks performed on 4 December 2026; cloud resource preflight updated 5 December 2026. No application deployment has been published.
 
 | Check | Result | Scope |
 | --- | --- | --- |
@@ -15,8 +15,9 @@ Local checks performed on 4 December 2026. Production remains unconfigured and u
 | Real source smoke check | Passed | Six GitHub formats and one Wellfound search page, nine requests including robots policies |
 | Dependency advisories | Clean | Patched esbuild; lockfile installation reported zero vulnerabilities |
 | Browser UI/mobile visual QA | Unverified | Browser tool failed with expired continuation even after one reset; no browser installation or substitute control path used |
-| Cloudflare authentication | Missing | Wrangler `whoami` reports not authenticated |
-| Production D1/Access/Workflow | Not provisioned | Requires account IDs/settings and account authorization |
+| Cloudflare authentication | Verified 5 December | Correct intended account; Access APIs require separate dashboard authorization |
+| Independent cloud D1 | Initialized 5 December | Separate production/development databases; four migrations applied to each; production has zero personal workspaces |
+| Production Access/Workflow | Pending | Access is not enabled; no application Worker or Workflow has been deployed |
 | Custom-domain DNS and HTTPS | Not configured/verified | Requires owned active Cloudflare zone and approved deployment |
 | Live Gemini request | Not run | No user API key configured; adapters tested with deterministic responses |
 | Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; direct read-only protocol and dedup tested with mocks |
@@ -29,4 +30,4 @@ The opt-in `scripts/check-sources.mjs` used the same allowlist/robots/spacing/by
 
 ## Remaining acceptance gates
 
-Complete the production checklist in `DEPLOYMENT.md`: owner account authorization; separate resources; Access policies; Gemini secret/model request; Google OAuth and verified intended mailbox if enabled; explicit public deployment approval; domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. The migration is not declared production complete.
+Complete the production checklist in `DEPLOYMENT.md`: domain onboarding; Access enablement and policies; Gemini secret/model request; Google OAuth and verified intended mailbox if enabled; explicit public deployment approval; domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. The migration is not declared production complete.

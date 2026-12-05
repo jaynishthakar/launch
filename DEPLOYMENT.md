@@ -1,8 +1,14 @@
 # Launch deployment and recovery
 
-Status: local implementation and verification; production setup is not complete. No original Site, remote database, old schedule, DNS record or public deployment has been changed. Public deployment requires the user's approval.
+Status updated 5 December 2026: Cloudflare login is verified. Separate independent production/development D1 databases have been created and initialized with all four migrations. The original Site, its database and tasks remain unchanged. DNS, Access and public deployment are still pending; public deployment requires the user's approval.
 
 Run commands from the application repository: `dashboard/` in the original workspace, repository root after cloning the independent GitHub repository. Use Node 22.13+ and the checked-in lockfile.
+
+## Current next steps
+
+The selected account has no domain zone or Access application yet. Account/database IDs are saved only in ignored local settings and resource-only Wrangler configs in `.local/`. Both cloud databases have four recorded migrations; the new production database has zero personal workspaces. No Worker or cron schedule has been deployed.
+
+In the dashboard, onboard the owned domain on the intended plan, preserve existing DNS records, and follow the assigned nameserver instructions at the registrar. Then enable Zero Trust, choose the intended team name and Free plan if suitable, and create a Self-hosted Access application for the intended hostname with an Allow policy limited to the owner email. Record the team domain and Audience (AUD) tag; these are configuration values, not API secrets. Do not send API keys, OAuth tokens or payment details in chat. Gemini and optional Gmail secrets remain separate deployment gates.
 
 ## 1. Prepare the accounts and domain
 
@@ -47,7 +53,7 @@ npx wrangler login
 npx wrangler whoami
 ```
 
-Complete the official Cloudflare authorization in your browser and confirm the selected account. Do not paste credentials into chat. Wrangler is currently not authenticated on this machine. Cloudflare resource creation is not a substitute for approving public deployment.
+Complete the official Cloudflare authorization in your browser and confirm the selected account. Do not paste credentials into chat. Wrangler authentication was verified on 5 December 2026 for the intended account. The saved OAuth authorization can manage Workers/D1 and read zones, but Access setup requires dashboard access; Access is not enabled yet. Cloudflare resource creation is not a substitute for approving public deployment.
 
 Enter provider secrets using hidden prompts:
 
