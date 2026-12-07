@@ -1,6 +1,6 @@
 # Migration validation
 
-Local checks performed on 4 December 2026; cloud resource preflight updated 5 December 2026. No application deployment has been published.
+Updated 7 December 2026: the application Worker is live on its standard Workers hostname. Public/private-route checks and real cloud source collection pass. Custom-domain and private-owner setup remain pending.
 
 | Check | Result | Scope |
 | --- | --- | --- |
@@ -14,17 +14,20 @@ Local checks performed on 4 December 2026; cloud resource preflight updated 5 De
 | Persistence across restart | Passed | Local profile, two completed run records and saved briefing survived runtime restart |
 | Real source smoke check | Passed | Six GitHub formats and one Wellfound search page, nine requests including robots policies |
 | Dependency advisories | Clean | Patched esbuild; lockfile installation reported zero vulnerabilities |
-| Browser UI/mobile visual QA | Unverified | Browser tool failed with expired continuation even after one reset; no browser installation or substitute control path used |
+| Browser UI/responsive checks | Passed for public discovery | Live navigation and search reduced 223 collected roles to the expected match; desktop/mobile DOM widths had no horizontal overflow. Private views remain pending owner setup |
 | Cloudflare authentication | Verified 5 December | Correct intended account; Access setup no longer required |
 | Independent cloud D1 | Initialized 5 December | Separate production/development databases; five migrations applied to each; production has zero personal workspaces |
-| Pages/private Worker/Workflow | Not deployed | Pages-only project creation returned Cloudflare error 8000000; API readback found zero Pages projects and zero Workers |
+| Public Worker/Workflow | Deployed | Existing `launch` Worker serves UI/API at the standard Workers URL; `launch-agent` and three cron schedules deployed. Pages/custom hostname remain pending |
+| Real cloud GitHub discovery | Passed | Workflow succeeded; six sources, seven requests, 223 deduplicated roles visible in live UI |
+| Live anonymous privacy | Passed | Public UI/assets/feeds/state return 200; exports, connections, automation, run history and saved reports return 401 without a device session |
+| Natural cloud cron execution | Not yet observed | Configuration is deployed; initial source collection was started manually in the cloud |
 | Pages local service binding | Passed | Real Pages → Worker → D1 requests, profile persistence and successful briefing Workflow with saved report; all three survived runtime restart |
 | Production owner access key | Not configured | Public listings work without a key; private records remain locked |
 | Custom-domain DNS and HTTPS | Not configured/verified | Use existing external DNS with Pages subdomain CNAME after confirmed project and approved deployment |
 | Live Gemini request | Not run | No user API key configured; adapters tested with deterministic responses |
 | Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; direct read-only protocol and dedup tested with mocks |
 | Private production data transfer | Not performed | Requires fresh old-Site export and independent authenticated workspace |
-| GitHub review branch | Published | `cloudflare-migration` pushed to the requested repository; main and the live website unchanged |
+| GitHub review branch | Published | `cloudflare-migration` pushed to the requested repository; main and the old Site unchanged; independent Worker deployment is live |
 
 ## Real source results
 
@@ -32,7 +35,7 @@ The opt-in `scripts/check-sources.mjs` used the same allowlist/robots/spacing/by
 
 ## Remaining acceptance gates
 
-Complete the production checklist in `DEPLOYMENT.md`: resolve Pages project creation; owner device key; Gemini secret/model request or explicit rules planner; Google OAuth and verified intended mailbox if enabled; explicit public deployment approval; domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. The migration is not declared production complete.
+Complete the production checklist in `DEPLOYMENT.md`: resolve Pages project creation; owner device key; Gemini secret/model request or explicit rules planner; Google OAuth and verified intended mailbox if enabled; domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. Public deployment was explicitly authorized on 7 December. The full custom-domain/private-data migration is not declared complete.
 
 ## Pages CLI observations
 

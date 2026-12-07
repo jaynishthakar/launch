@@ -1,6 +1,6 @@
 # Launch deployment and recovery
 
-Status updated 5 December 2026: independent development and production D1 databases have all five migrations. Public listings require no sign-in. The old DNS provider and existing website records stay in place. No application has been published. Cloudflare rejected creation of the empty Pages project with API error 8000000; a follow-up read found no Pages projects and no Workers. Resolve project creation before proceeding.
+Status updated 7 December 2026: Launch is deployed at its standard Cloudflare Workers hostname. Independent production/development D1 databases have all five migrations. Public listings need no sign-in; a real cloud GitHub Workflow collected 223 roles from six successful sources using seven API calls, and Wellfound discovery is running. Discovery, connected-Gmail and daily-briefing schedules are deployed; a naturally scheduled instance has not yet been observed. Private owner-key setup, old-data import, optional Gemini/Gmail and the custom domain remain pending. Existing DNS and the old Site are unchanged. Pages-only project creation previously returned API error 8000000, so the public Worker is the current entrypoint.
 
 Use Node 22.13+ and the checked-in lockfile. Run commands from the independent repository root.
 
@@ -98,7 +98,7 @@ Export the private tracker from the old signed-in Site. Keep the export private.
 
 ## 7. GitHub and updates
 
-The migration is on the separate `cloudflare-migration` review branch. CI installs the lockfile, runs tests and validates both bundles. Production publishing uses manual `workflow_dispatch` and a protected GitHub `production` environment with a human reviewer. Configure `CLOUDFLARE_API_TOKEN` and `LAUNCH_DEPLOYMENT_SETTINGS`; scope the token to the intended Pages, Worker, D1 and Workflow resources. Runtime owner/model/Gmail secrets remain only in the backend's secret store.
+Cloudflare now uses `cloudflare-migration` as its production build branch. The build commands, production settings variable and root directory have been saved in the dashboard; automatic preview-branch builds are disabled. The migration source remains on that separate branch. CI installs the lockfile, runs tests and validates both bundles. Production publishing uses manual `workflow_dispatch` and a protected GitHub `production` environment with a human reviewer. Configure `CLOUDFLARE_API_TOKEN` and `LAUNCH_DEPLOYMENT_SETTINGS`; scope the token to the intended Pages, Worker, D1 and Workflow resources. Runtime owner/model/Gmail secrets remain only in the backend's secret store.
 
 Do not enable automatic production publication on push without approval. Keep generated configs, `.local`, `.wrangler`, data exports, credentials and old `.openai` hosting files out of Git. Use separate Worker, Pages project, D1, Workflow and hostname for hosted staging; do not bind a preview to production private data.
 

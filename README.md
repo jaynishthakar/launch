@@ -2,6 +2,8 @@
 
 An independent internship discovery and application workspace on Cloudflare. The original React interface, public collectors, personal tracker, notes, inbox and daily digest are preserved. Workers, D1, Workflows and Cron own the runtime; ChatGPT Sites and scheduled tasks are not production dependencies.
 
+Live deployment: [Open Launch](https://launch.jaynishthakar2005.workers.dev/). Public discovery is available without sign-in. The custom domain and private-workspace setup are still pending.
+
 ## Run locally
 
 Requires Node 22.13+. From the independent repository root:
