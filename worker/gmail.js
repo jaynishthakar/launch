@@ -64,8 +64,10 @@ export async function syncGmail(env,owner,{fetcher=fetch,charge=async()=>{}}={})
   const messages=[];let next=progress.next_page||'',examined=0,restarted=false;
   for(let page=0;page<3;page++){
     let list;
-    try{list=await get('messages?'+new URLSearchParams({q,maxResults:'25',...(next?{pageToken:next}:{})}));}
-    catch(error){if(error.status!==400||!next||restarted)throw error;next='';restarted=true;list=await get('messages?'+new URLSearchParams({q,maxResults:'25'}));}
+    // Three pages of ten messages plus listing/token requests fit the free
+    // Workflow instance's 50-request limit. The stored cursor resumes later.
+    try{list=await get('messages?'+new URLSearchParams({q,maxResults:'10',...(next?{pageToken:next}:{})}));}
+    catch(error){if(error.status!==400||!next||restarted)throw error;next='';restarted=true;list=await get('messages?'+new URLSearchParams({q,maxResults:'10'}));}
     for(const item of list.messages||[]){if(known.has(item.id))continue;const m=await get('messages/'+encodeURIComponent(item.id)+'?format=full');examined++;
       const headers=Object.fromEntries((m.payload?.headers||[]).map(h=>[h.name.toLowerCase(),h.value]));
       const body=mailText(m.payload),subject=String(headers.subject||'').slice(0,500),category=classifyJobMail(subject,body||m.snippet||'');if(!category)continue;

@@ -19,7 +19,7 @@ const production={...JSON.parse(await readFile('wrangler.jsonc','utf8')),name:co
  vars:{ENVIRONMENT:'production',APP_ORIGIN:'https://'+config.domain,AUTH_MODE:'device',ADMIN_EMAILS:config.adminEmails.join(','),AI_PROVIDER:config.aiProvider||'rules',AI_MODEL:config.aiModel||'',AI_INPUT_USD_PER_MILLION:String(config.aiInputUsdPerMillion||''),AI_OUTPUT_USD_PER_MILLION:String(config.aiOutputUsdPerMillion||''),GOOGLE_CLIENT_ID:config.googleClientId||''}
 };
 await writeFile('wrangler.production.json',JSON.stringify(production,null,2)+'\n');
-const pages={$schema:'../../node_modules/wrangler/config-schema.json',name:config.pagesProjectName,pages_build_output_dir:'../../dist/pages',compatibility_date:'2026-12-05',account_id:config.accountId,services:[{binding:'BACKEND',service:config.workerName}]};
+const pages={$schema:'../../node_modules/wrangler/config-schema.json',name:config.pagesProjectName,pages_build_output_dir:'../../dist/pages',compatibility_date:'2026-12-05',services:[{binding:'BACKEND',service:config.workerName}]};
 await mkdir('.local/pages-production',{recursive:true});
 await writeFile('.local/pages-production/wrangler.jsonc',JSON.stringify(pages,null,2)+'\n');
 console.log('Prepared ignored production configuration. No resources created and no deployment performed.');

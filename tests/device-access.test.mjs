@@ -70,6 +70,7 @@ test('production generator creates a private backend and a Pages binding without
  await writeFile(join(directory,'deployment.settings.json'),JSON.stringify(settings));const script=resolve('scripts/configure-production.mjs');
  const result=spawnSync(process.execPath,[script],{cwd:directory,encoding:'utf8'});assert.equal(result.status,0,result.stderr);
  const backend=JSON.parse(await readFile(join(directory,'wrangler.production.json'))),pages=JSON.parse(await readFile(join(directory,'.local/pages-production/wrangler.jsonc')));
+ assert.equal(pages.account_id,undefined,'Pages rejects account_id in its config; the runner supplies the account as an environment variable.');
  assert.equal(backend.workers_dev,false);assert.equal(backend.preview_urls,false);assert.deepEqual(backend.routes,[]);assert.equal(backend.vars.AUTH_MODE,'device');assert.equal(backend.vars.LOCAL_AUTH_USER,undefined);assert.equal(backend.vars.OWNER_ACCESS_KEY,undefined);assert.equal(backend.triggers.crons.length,3);assert.deepEqual(pages.services,[{binding:'BACKEND',service:'test-backend'}]);assert.equal(pages.vars,undefined);
  await writeFile(join(directory,'deployment.settings.json'),JSON.stringify({...settings,domain:'example.test'}));assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory}).status,0);
  // Cloudflare Git builds cannot access the deliberately ignored local settings.

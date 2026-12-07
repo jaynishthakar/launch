@@ -20,6 +20,8 @@ flowchart LR
   Planner -. optional .-> AI[Gemini / OpenAI / Anthropic API]
 ```
 
+Cloudflare Free caps external requests per Workflow instance, across all its steps. After 24 charged requests, the runtime checkpoints a deterministic continuation into a fresh instance before another bounded tool. Every instance shares the same D1 run, global step sequence, elapsed-time limit and resource budgets. Replays reuse checkpoints and cannot create duplicate continuations. Gmail reads at most three pages of ten messages per run, retaining its cursor for later checks.
+
 Workflows can be initiated by a user action, a signed discovery webhook or Cloudflare Cron. `scheduled()` only initiates durable instances. A Workflow runs checkpointed steps and sleeps between resumable source batches. Platform retries use exponential backoff and a bounded retry count. Each step also writes its status in D1; a successful checkpoint is read before repeating any tool. Collectors retain their source cursors, ETags and leases when a run stops.
 
 ## Components
