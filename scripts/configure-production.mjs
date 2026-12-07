@@ -14,7 +14,7 @@ if(!Array.isArray(config.adminEmails)||!config.adminEmails.length||config.adminE
 const production={...JSON.parse(await readFile('wrangler.jsonc','utf8')),name:config.workerName,account_id:config.accountId,
  d1_databases:[{binding:'DB',database_name:config.databaseName,database_id:config.databaseId,migrations_dir:'drizzle'}],
  workflows:[{binding:'AGENT_WORKFLOW',name:config.workerName+'-agent',class_name:'LaunchAgentWorkflow'}],
- routes:[],workers_dev:false,preview_urls:false,
+ routes:[],workers_dev:config.workersDev===true,preview_urls:false,
  triggers:{crons:['0 */2 * * *','0 * * * *','30 14 * * *']},
  vars:{ENVIRONMENT:'production',APP_ORIGIN:'https://'+config.domain,AUTH_MODE:'device',ADMIN_EMAILS:config.adminEmails.join(','),AI_PROVIDER:config.aiProvider||'rules',AI_MODEL:config.aiModel||'',AI_INPUT_USD_PER_MILLION:String(config.aiInputUsdPerMillion||''),AI_OUTPUT_USD_PER_MILLION:String(config.aiOutputUsdPerMillion||''),GOOGLE_CLIENT_ID:config.googleClientId||''}
 };

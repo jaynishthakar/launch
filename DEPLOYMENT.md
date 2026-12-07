@@ -4,6 +4,8 @@ Status updated 5 December 2026: independent development and production D1 databa
 
 Use Node 22.13+ and the checked-in lockfile. Run commands from the independent repository root.
 
+A standard Workers hostname can bring the application online while Pages creation is unresolved. Set `workersDev: true` explicitly and use the confirmed Worker HTTPS hostname as `domain`; the Worker then serves the existing UI and API directly, with private routes still protected by device sessions. The default remains a private backend (`workersDev: false`) for Pages service binding. This does not configure the custom domain or change external DNS.
+
 ## 1. Keep existing DNS and prepare Pages
 
 Use an application subdomain such as `launch.<owned-domain>`. Pages supports an external DNS CNAME for a subdomain; an apex Pages domain requires Cloudflare nameservers. Do not continue the domain-zone activation or change nameservers for this setup. Keep existing records, including other websites, mail and verification records.

@@ -1,6 +1,7 @@
 {
   "workerName": "launch-production",
   "pagesProjectName": "launch-web",
+  "workersDev": false,
   "accountId": "",
   "databaseName": "launch-production",
   "databaseId": "",
