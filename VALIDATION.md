@@ -1,6 +1,6 @@
 # Migration validation
 
-Updated 7 December 2026: the application Worker is live on its standard Workers hostname. Public/private-route checks and real cloud source collection pass. Custom-domain and private-owner setup remain pending.
+Updated 7 December 2026: the application Worker is live on its standard Workers hostname. Public/private-route checks and real cloud source collection pass. The custom domain is active with HTTPS. Private-owner setup and old-data transfer remain pending.
 
 | Check | Result | Scope |
 | --- | --- | --- |
@@ -23,9 +23,9 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Natural cloud cron execution | Not yet observed | Configuration is deployed; initial source collection was started manually in the cloud |
 | Pages local service binding | Passed | Real Pages → Worker → D1 requests, profile persistence and successful briefing Workflow with saved report; all three survived runtime restart |
 | Production owner access key | Not configured | Public listings work without a key; private records remain locked |
-| Custom-domain DNS and HTTPS | Awaiting DNS | Pages domain association created; add the confirmed CNAME at the existing provider, then verify certificate activation |
+| Custom-domain DNS and HTTPS | Passed | External CNAME confirmed by two public resolvers; Cloudflare verification/certificate Active; HTTP redirects to HTTPS; UI/assets/feeds load on the custom hostname and private routes deny anonymous access |
 | Pages production gateway | Passed | Deployed to the confirmed Pages hostname; public endpoints return 200 and private endpoints return 401 anonymously |
-| Free-plan request recovery | Tests passed; cloud resumption running | Shared budgets and deterministic checkpoint continuation tested; old public cursor/cache preserved and recovery instance started |
+| Free-plan request recovery | Passed in the cloud | Original run succeeded across continuation instances: 20 steps, 116 charged API requests; all 112 Wellfound pages scanned, eight sources complete, 2,240 listings and no remaining source errors. Original budgets and cache were preserved |
 | Live Gemini request | Not run | No user API key configured; adapters tested with deterministic responses |
 | Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; direct read-only protocol and dedup tested with mocks |
 | Private production data transfer | Not performed | Requires fresh old-Site export and independent authenticated workspace |
@@ -37,7 +37,7 @@ The opt-in `scripts/check-sources.mjs` used the same allowlist/robots/spacing/by
 
 ## Remaining acceptance gates
 
-Complete the production checklist in `DEPLOYMENT.md`: owner device key; Gemini secret/model request or explicit rules planner; Google OAuth and verified intended mailbox if enabled; external DNS and domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. Public deployment was explicitly authorized on 7 December. The full custom-domain/private-data migration is not declared complete.
+Complete the production checklist in `DEPLOYMENT.md`: owner device key; Gemini secret/model request or explicit rules planner; Google OAuth and verified intended mailbox if enabled; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. Public deployment was explicitly authorized on 7 December. The full custom-domain/private-data migration is not declared complete.
 
 ## Pages CLI observations
 
@@ -47,4 +47,4 @@ Wrangler local multi-config development required an ignored prebuilt backend con
 
 ## Deployment updates on 7 December
 
-The GitHub-connected Cloudflare build completed as 100% Ready from `cloudflare-migration`. A minimal Pages project-create payload succeeded after the CLI payload failed. Pages required account selection through the process environment rather than an `account_id` configuration field; the deployment runner now supplies that correctly. Both the standard Worker URL and Pages URL pass read-only public/private-boundary checks. The custom hostname is associated in Pages; no external DNS record has been changed.
+The GitHub-connected Cloudflare build completed as 100% Ready from `cloudflare-migration`. A minimal Pages project-create payload succeeded after the CLI payload failed. Pages required account selection through the process environment rather than an `account_id` configuration field; the deployment runner now supplies that correctly. Both the standard Worker URL and Pages URL pass read-only public/private-boundary checks. The custom hostname is associated in Pages; the owner added the external CNAME and the custom domain passed HTTPS and API verification.

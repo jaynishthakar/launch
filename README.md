@@ -2,7 +2,7 @@
 
 An independent internship discovery and application workspace on Cloudflare. The original React interface, public collectors, personal tracker, notes, inbox and daily digest are preserved. Workers, D1, Workflows and Cron own the runtime; ChatGPT Sites and scheduled tasks are not production dependencies.
 
-Live deployment: [Open Launch](https://launch-jaynishthakar.pages.dev/). Public discovery is available without sign-in. The custom domain is registered and awaits its CNAME at the existing DNS provider; private-workspace setup is still pending.
+Live deployment: [Open Launch](https://launch.jaynishthakar.tech/). Public discovery is available without sign-in. The custom domain is active with HTTPS through the existing DNS provider. Private-workspace setup and the old-data import are still pending.
 
 ## Run locally
 
