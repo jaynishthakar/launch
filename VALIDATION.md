@@ -5,7 +5,7 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Check | Result | Scope |
 | --- | --- | --- |
 | Audit before rewrite | Completed | All existing UI/backend/schema/configuration/assets/documentation areas inventoried |
-| Regression/security tests | 88 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
+| Regression/security tests | 91 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
 | Bundle | Passed | React UI, standalone HTTP test bundle, native Workflow Worker and Pages advanced-mode entrypoint |
 | Wrangler dry run | Passed | Worker bindings and native Workflow class accepted; no deployment performed |
 | Local D1 migrations | Passed | All five migrations executed in Cloudflare's local runtime |
@@ -17,13 +17,15 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Browser UI/responsive checks | Passed for public discovery | Live navigation and search reduced 223 collected roles to the expected match; desktop/mobile DOM widths had no horizontal overflow. Private views remain pending owner setup |
 | Cloudflare authentication | Verified 5 December | Correct intended account; Access setup no longer required |
 | Independent cloud D1 | Initialized 5 December | Separate production/development databases; five migrations applied to each; production has zero personal workspaces |
-| Public Worker/Workflow | Deployed | Existing `launch` Worker serves UI/API at the standard Workers URL; `launch-agent` and three cron schedules deployed. Pages/custom hostname remain pending |
+| Public Worker/Workflow | Deployed | Existing `launch` Worker serves UI/API at the standard Workers URL; `launch-agent` and three cron schedules deployed. Pages frontend is also deployed; custom hostname awaits external DNS |
 | Real cloud GitHub discovery | Passed | Workflow succeeded; six sources, seven requests, 223 deduplicated roles visible in live UI |
 | Live anonymous privacy | Passed | Public UI/assets/feeds/state return 200; exports, connections, automation, run history and saved reports return 401 without a device session |
 | Natural cloud cron execution | Not yet observed | Configuration is deployed; initial source collection was started manually in the cloud |
 | Pages local service binding | Passed | Real Pages → Worker → D1 requests, profile persistence and successful briefing Workflow with saved report; all three survived runtime restart |
 | Production owner access key | Not configured | Public listings work without a key; private records remain locked |
-| Custom-domain DNS and HTTPS | Not configured/verified | Use existing external DNS with Pages subdomain CNAME after confirmed project and approved deployment |
+| Custom-domain DNS and HTTPS | Awaiting DNS | Pages domain association created; add the confirmed CNAME at the existing provider, then verify certificate activation |
+| Pages production gateway | Passed | Deployed to the confirmed Pages hostname; public endpoints return 200 and private endpoints return 401 anonymously |
+| Free-plan request recovery | Tests passed; cloud resumption running | Shared budgets and deterministic checkpoint continuation tested; old public cursor/cache preserved and recovery instance started |
 | Live Gemini request | Not run | No user API key configured; adapters tested with deterministic responses |
 | Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; direct read-only protocol and dedup tested with mocks |
 | Private production data transfer | Not performed | Requires fresh old-Site export and independent authenticated workspace |
@@ -35,10 +37,14 @@ The opt-in `scripts/check-sources.mjs` used the same allowlist/robots/spacing/by
 
 ## Remaining acceptance gates
 
-Complete the production checklist in `DEPLOYMENT.md`: resolve Pages project creation; owner device key; Gemini secret/model request or explicit rules planner; Google OAuth and verified intended mailbox if enabled; domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. Public deployment was explicitly authorized on 7 December. The full custom-domain/private-data migration is not declared complete.
+Complete the production checklist in `DEPLOYMENT.md`: owner device key; Gemini secret/model request or explicit rules planner; Google OAuth and verified intended mailbox if enabled; external DNS and domain/certificate validation; authenticated export/import; mobile/browser inspection; and at least one scheduled cloud instance verified while all local processes are stopped. Keep the original Site and schedules until those gates pass. Public deployment was explicitly authorized on 7 December. The full custom-domain/private-data migration is not declared complete.
 
 ## Pages CLI observations
 
 The initial project-create command unexpectedly delegated to a Worker deployment; Cloudflare rejected the local-only database ID and reported nothing deployed. The explicit Pages-only creation command (`--force`) then returned API error 8000000. Read-only API inspection confirmed no Pages projects or Workers exist. No public endpoint or DNS record was created. The confirmed Pages hostname is still unknown; do not add a guessed CNAME.
 
 Wrangler local multi-config development required an ignored prebuilt backend configuration to avoid running the backend build from the Pages directory. The checked-in runner creates that config and shares the normal local D1 persistence directory. Native local APIs, profile readback and a durable saved-briefing Workflow all passed through the actual Pages service binding.
+
+## Deployment updates on 7 December
+
+The GitHub-connected Cloudflare build completed as 100% Ready from `cloudflare-migration`. A minimal Pages project-create payload succeeded after the CLI payload failed. Pages required account selection through the process environment rather than an `account_id` configuration field; the deployment runner now supplies that correctly. Both the standard Worker URL and Pages URL pass read-only public/private-boundary checks. The custom hostname is associated in Pages; no external DNS record has been changed.
