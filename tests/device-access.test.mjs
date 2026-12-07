@@ -72,4 +72,10 @@ test('production generator creates a private backend and a Pages binding without
  const backend=JSON.parse(await readFile(join(directory,'wrangler.production.json'))),pages=JSON.parse(await readFile(join(directory,'.local/pages-production/wrangler.jsonc')));
  assert.equal(backend.workers_dev,false);assert.equal(backend.preview_urls,false);assert.deepEqual(backend.routes,[]);assert.equal(backend.vars.AUTH_MODE,'device');assert.equal(backend.vars.LOCAL_AUTH_USER,undefined);assert.equal(backend.vars.OWNER_ACCESS_KEY,undefined);assert.equal(backend.triggers.crons.length,3);assert.deepEqual(pages.services,[{binding:'BACKEND',service:'test-backend'}]);assert.equal(pages.vars,undefined);
  await writeFile(join(directory,'deployment.settings.json'),JSON.stringify({...settings,domain:'example.test'}));assert.notEqual(spawnSync(process.execPath,[script],{cwd:directory}).status,0);
+ // Cloudflare Git builds cannot access the deliberately ignored local settings.
+ // The environment must take precedence even when a stale local file exists.
+ const fromEnvironment=spawnSync(process.execPath,[script],{cwd:directory,encoding:'utf8',env:{...process.env,LAUNCH_DEPLOYMENT_SETTINGS:JSON.stringify({...settings,workerName:'connected-worker'})}});
+ assert.equal(fromEnvironment.status,0,fromEnvironment.stderr);
+ const configured=JSON.parse(await readFile(join(directory,'wrangler.production.json')));assert.equal(configured.name,'connected-worker');assert.equal(configured.d1_databases[0].database_id,'test-id');
+ const invalid=spawnSync(process.execPath,[script],{cwd:directory,encoding:'utf8',env:{...process.env,LAUNCH_DEPLOYMENT_SETTINGS:'not-json-private-value'}});assert.notEqual(invalid.status,0);assert.match(invalid.stderr,/valid JSON/);assert.ok(!invalid.stderr.includes('not-json-private-value'));
 });

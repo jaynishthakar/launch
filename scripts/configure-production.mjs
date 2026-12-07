@@ -1,5 +1,11 @@
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
-const config=JSON.parse(await readFile('deployment.settings.json','utf8'));
+let raw=process.env.LAUNCH_DEPLOYMENT_SETTINGS;
+if(raw===undefined){
+ try{raw=await readFile('deployment.settings.json','utf8');}
+ catch{throw Error('Set LAUNCH_DEPLOYMENT_SETTINGS in the build environment or create local deployment.settings.json.');}
+}
+let config;try{config=JSON.parse(raw);}catch{throw Error('Deployment settings must contain valid JSON.');}
+if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Deployment settings must be a JSON object.');
 for(const k of ['workerName','pagesProjectName','accountId','databaseName','databaseId','domain'])if(typeof config[k]!=='string'||!config[k].trim())throw Error('Missing deployment setting: '+k);
 if(!/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/.test(config.domain)||config.domain.includes('..'))throw Error('Use an owned hostname without scheme or path.');
 if(!/^[a-z0-9][a-z0-9-]{0,56}[a-z0-9]$/.test(config.pagesProjectName))throw Error('Use a valid Pages project name.');

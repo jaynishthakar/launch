@@ -100,6 +100,27 @@ The migration is on the separate `cloudflare-migration` review branch. CI instal
 
 Do not enable automatic production publication on push without approval. Keep generated configs, `.local`, `.wrangler`, data exports, credentials and old `.openai` hosting files out of Git. Use separate Worker, Pages project, D1, Workflow and hostname for hosted staging; do not bind a preview to production private data.
 
+### Cloudflare GitHub-connected Worker builds
+
+A repository connection does not select the migration branch or production configuration automatically. The current application code is on `cloudflare-migration`; `main` contains only a README. Building `main` produces the reported "Could not detect a directory containing static files" error. An incorrect root directory can produce the same symptom.
+
+For the connected backend Worker, configure **Settings → Builds**:
+
+| Setting | Value |
+| --- | --- |
+| Repository | The Launch GitHub repository |
+| Production branch | `cloudflare-migration` until an approved merge |
+| Root directory | Repository root (`/`), not the local checkout folder name |
+| Build command | `npm run configure:production && npm run build` |
+| Deploy command | `npx wrangler deploy --config wrangler.production.json` |
+| Build variable | `LAUNCH_DEPLOYMENT_SETTINGS`, the JSON settings object |
+
+The build variable can contain account/database IDs, owned hostname, project names, owner email and provider selection. It must not contain API keys or owner access keys. `workerName` must exactly match the connected Worker (currently `launch`). The configuration generator accepts this variable directly and falls back to the ignored settings file only for local development. The default `npx wrangler deploy` reads the local-development config and its nondeployable database placeholder; do not use it for production.
+
+Apply D1 migrations and configure required runtime secrets before retrying a production build. Gemini requires its backend `AI_API_KEY`; `rules` is the explicit option for deployment without a model key. Runtime secrets go under the Worker's Variables and Secrets, not in the settings JSON or Git. A deployment also activates its configured cron schedules. Use a validation-only deploy command (`npx wrangler deploy --config wrangler.production.json --dry-run`) while reviewing settings and until publication is approved. Changing the production branch can start a build; set validation-only mode first.
+
+This Git connection deploys the backend only. The public frontend still needs a Pages project bound to that backend, followed by an approved Pages deployment and the external-DNS custom-domain steps above. Do not connect a Pages preview to the production private backend. Choose either these Cloudflare backend builds or the protected GitHub release workflow as the long-term backend publishing mechanism; avoid two competing automatic deployers.
+
 ## 8. Verify and monitor
 
 - Run `npm run verify:production -- https://<application-subdomain>` for public reachability and anonymous private-route denial.
