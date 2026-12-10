@@ -29,3 +29,11 @@ test('continuations retain the original global budget and reject invalid step po
  await assert.rejects(runAgentWorkflow(env,{payload:{runId:id,startStep:first.startStep}},checkpoint(),{advance}),/workflow failed/i);assert.equal((await readRun(env.DB,id)).api_calls,32);assert.equal((await readRun(env.DB,id)).status,'failed');
  const invalid=runtime();await createRun(invalid.env.DB,{id:'invalid',objective:'wellfound'});await assert.rejects(runAgentWorkflow(invalid.env,{payload:{runId:'invalid',startStep:-1}},checkpoint()),/workflow failed/i);
 });
+
+test('each Gmail batch continues in a fresh instance so all retry attempts fit the platform quota',async()=>{
+ const {env,instances}=runtime(),id='mail-backlog',visited=[];await createRun(env.DB,{id,owner:'one',objective:'gmail'});
+ const advance=async(e,runId,n)=>{visited.push(n);await reserveResources(e.DB,runId,{apiCalls:14});if(n===2){await finishRun(e.DB,runId,'succeeded',{});return {done:true,status:'succeeded'};}return {done:false,waitMs:61000};};
+ let result=await runAgentWorkflow(env,{payload:{runId:id}},checkpoint(),{advance});assert.equal(result.startStep,1);
+ result=await runAgentWorkflow(env,{payload:instances.get(result.instanceId).params},checkpoint(),{advance});assert.equal(result.startStep,2);
+ result=await runAgentWorkflow(env,{payload:instances.get(result.instanceId).params},checkpoint(),{advance});assert.equal(result.status,'succeeded');assert.deepEqual(visited,[0,1,2]);assert.equal((await readRun(env.DB,id)).api_calls,42);
+});

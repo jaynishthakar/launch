@@ -23,7 +23,8 @@ Open the localhost URL printed by Wrangler. The local runtime uses a loopback-on
 - GitHub discovery: six configured repositories with attribution, source dates, eligibility notes, ETags and cache preservation on failure.
 - Separate saved leads and submitted applications; evidence before marking applied and explicit timezone before a confirmed interview.
 - Verified profile-based application notes, manual submission on original employer sites, JSON import/export and private inbox review.
-- Background source checks, optional read-only Gmail, saved daily briefings and a scoped Automation history.
+- Email application tracker: six-month Gmail history scan (adjustable), receipt-based application creation, thread/job-link/company-and-role matching, status updates, manual corrections and an unmatched-message review queue.
+- Background source checks, hourly connected-Gmail checks, saved daily briefings and a scoped Automation history.
 - Gemini, OpenAI and Anthropic adapters behind restricted tool selection. A source-state planner works without model fees; selecting an API model requires its own key and explicit prices.
 
 Public job listings work without sign-in. Private applications, profile and email summaries use an owner access key entered once per device, with a secure session lasting up to 90 days. No Google sign-in or Cloudflare Access setup is required. Google consent is needed only if you enable optional Gmail syncing.
@@ -38,6 +39,7 @@ Cloudflare Pages is the public entrypoint, connected privately to the Worker. An
 - [Deployment](DEPLOYMENT.md): Cloudflare account, domain, device access, migrations, OAuth, CI and recovery.
 - [Environment variables](ENVIRONMENT_VARIABLES.md): secrets, provider changes and budgets.
 - [Validation](VALIDATION.md): checks performed and remaining production gates.
+- [Connect Gmail](GMAIL_SETUP.md): Google setup and a local helper that keeps credentials out of chat and Git.
 
 Production account/database/Pages/domain values come from ignored deployment settings. Never put keys, mail exports, browser sessions or data snapshots in Git. `npm run configure:production` validates settings; public deployment remains a separate approved action.
 

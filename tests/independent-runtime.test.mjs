@@ -86,9 +86,10 @@ test('cron launches idempotent durable instances instead of collecting inside it
 test('run initiation failure is stored and reported instead of a fake queue success',async()=>{
  const env={DB:database(),AGENT_WORKFLOW:{async create(){throw Error('outage');},async get(){throw Error('not found');}}};await assert.rejects(startRun(env,{id:'failure'}),/initiation failed/);assert.equal((await readRun(env.DB,'failure')).status,'failed');
 });
-test('a partial private sync remains partial in terminal run history',async()=>{
+test('a Gmail backlog continues automatically and finishes only when coverage is complete',async()=>{
  const env={DB:database()};await createRun(env.DB,{id:'partial-mail',owner:'one',objective:'gmail'});
- const result=await advanceRun(env,'partial-mail',0,{execute:async()=>({status:'partial',truncated:true})});assert.equal(result.done,true);assert.equal((await readRun(env.DB,'partial-mail')).status,'partial');
+ const result=await advanceRun(env,'partial-mail',0,{execute:async()=>({status:'partial',truncated:true})});assert.equal(result.done,false);assert.equal(result.waitMs,61000);assert.equal((await readRun(env.DB,'partial-mail')).status,'running');
+ const finished=await advanceRun(env,'partial-mail',1,{execute:async()=>({status:'healthy',truncated:false})});assert.equal(finished.done,true);assert.equal((await readRun(env.DB,'partial-mail')).status,'succeeded');
 });
 test('outbound policy rejects SSRF and disallowed robots paths before source fetch',async()=>{
  for(const u of ['http://wellfound.com/role/r/ai-engineer','https://127.0.0.1/','https://wellfound.com@evil.test/','https://raw.githubusercontent.com/arbitrary/repo','https://wellfound.com/role/r/ai-engineer?next=http://localhost','https://wellfound.com:8443/role/r/ai-engineer'])assert.equal(allowedSourceURL(u),false);
@@ -139,7 +140,7 @@ test('Gmail backlog cursor resumes a fixed query across runs instead of repeatin
  await env.DB.prepare("INSERT INTO account_connections VALUES(?,'gmail',?,?,?)").bind('one','candidate@gmail.com',await encryptToken(env,'one','refresh'),'now').run();
  const queries=[],pages=[];let n=0;
  const fetcher=async raw=>{const u=new URL(raw);if(u.hostname==='oauth2.googleapis.com')return Response.json({access_token:'access'});if(u.pathname.endsWith('/profile'))return Response.json({emailAddress:'candidate@gmail.com'});queries.push(u.searchParams.get('q'));pages.push(u.searchParams.get('pageToken'));n++;return Response.json({messages:[],...(n<4?{nextPageToken:'p'+n}:{})});};
- assert.equal((await syncGmail(env,'one',{fetcher})).status,'partial');
+ for(let i=0;i<3;i++)assert.equal((await syncGmail(env,'one',{fetcher})).status,'partial');
  assert.equal((await syncGmail(env,'one',{fetcher})).status,'healthy');
  assert.deepEqual(pages,[null,'p1','p2','p3']);assert.equal(new Set(queries).size,1);
 });
@@ -157,4 +158,22 @@ test('invalid JSON returns a client error and a saved briefing is private and re
  assert.equal((await app.fetch(malformed,env)).status,400);
  await createRun(env.DB,{id:'brief',owner:'one',objective:'briefing'});assert.equal((await advanceRun(env,'brief',0)).status,'succeeded');
  assert.equal((await app.fetch(req('/api/report/saved','one'),env)).status,200);assert.equal((await app.fetch(req('/api/report/saved','two'),env)).status,404);assert.equal((await app.fetch(req('/api/report/saved'),env)).status,401);
+});
+
+test('Gmail stale cursors restart safely, retain a 180-day query and bound every batch to 14 reads including refresh',async()=>{
+ const env={DB:database(),APP_ORIGIN:'https://launch.test',GOOGLE_CLIENT_ID:'client',GOOGLE_CLIENT_SECRET:'secret',TOKEN_ENCRYPTION_KEY:Buffer.alloc(32,1).toString('base64url')};
+ await env.DB.prepare("INSERT INTO account_connections VALUES(?,'gmail',?,?,?)").bind('one','candidate@gmail.com',await encryptToken(env,'one','refresh'),'now').run();
+ let charged=0,lists=0;const queries=[];
+ const fetcher=async raw=>{const url=new URL(raw);if(url.hostname==='oauth2.googleapis.com')return Response.json({access_token:'access'});if(url.pathname.endsWith('/profile'))return Response.json({emailAddress:'candidate@gmail.com'});
+  if(url.pathname.endsWith('/messages')){lists++;queries.push(url.searchParams.get('q'));assert.equal(url.searchParams.get('maxResults'),'10');if(lists===1)return Response.json({messages:[],nextPageToken:'expired'});if(url.searchParams.get('pageToken'))return new Response('{}',{status:400});return Response.json({messages:Array.from({length:10},(_,n)=>({id:'m'+n}))});}
+  return Response.json({id:url.pathname.split('/').pop(),threadId:'receipt-thread',internalDate:String(Date.now()),payload:{mimeType:'text/plain',headers:[{name:'Subject',value:'Application received: Software Intern at Acme'}],body:{data:Buffer.from('Thank you for applying.').toString('base64url')}}});};
+ assert.equal((await syncGmail(env,'one',{fetcher})).status,'partial');
+ const result=await syncGmail(env,'one',{fetcher,charge:async()=>charged++});assert.equal(charged,14);assert.equal(result.status,'healthy');assert.equal(result.messages_added,10);assert.equal(result.applications_added,1);assert.equal(new Set(queries).size,1);
+ const range=queries[0].match(/after:(\d+) before:(\d+)/);assert.ok(Math.abs(Number(range[2])-Number(range[1])-180*86400)<2);assert.match(queries[0],/-in:sent -in:drafts/);
+});
+
+test('an active Gmail scan is reused and scan-window changes wait for it to finish',async()=>{
+ let created=0;const env={...authEnv,DB:database(),AGENT_WORKFLOW:{async create(){created++;}}};
+ const first=await startRun(env,{id:'mail-active',owner:'one',objective:'gmail'}),second=await startRun(env,{id:'another',owner:'one',objective:'gmail'});assert.equal(first.id,second.id);assert.equal(created,1);
+ const response=await app.fetch(req('/api/gmail/settings','one',{history_days:365}),env);assert.equal(response.status,409);
 });

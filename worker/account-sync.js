@@ -1,4 +1,6 @@
 import {initial,add,update,stamp} from './model.js';
+import {matchMail,createMailApplication,indexMailLinks,rememberMailLinks} from './mail-reconciliation.js';
+import {normalizeApplicationURL} from './mail-analysis.js';
 
 export const MESSAGE_CATEGORIES=['application_acknowledgement','recruiter_reply','assessment','interview_request','interview_confirmed','rejection','offer','follow_up'];
 const ACCOUNT_STATUSES=['applied','response','assessment','interview','rejected','offer','expired','withdrawn'];
@@ -15,7 +17,7 @@ function noCredentials(value,depth=0){
   noCredentials(item,depth+1);
  }
 }
-function jobIdentity(url){try{const u=new URL(url);return ['wellfound.com','www.wellfound.com'].includes(u.hostname)?u.pathname.match(/^\/jobs\/(\d+)/)?.[1]:null;}catch{return null;}}
+function applicationURL(value){const url=normalizeApplicationURL(value);if(!url)throw Error('Expected an HTTPS application link.');return url;}
 function sourceURL(value,provider){
  if(!value)return '';
  const u=new URL(value),hosts=provider==='gmail'?['mail.google.com']:['wellfound.com','www.wellfound.com'];
@@ -35,17 +37,16 @@ async function saveOwned(db,owner,state,revision){
  if(!saved.meta.changes)throw Error('Workspace changed during sync. Read current context and retry the same batch; records are deduplicated.');
 }
 function privateEvent(state,kind,detail,jobId=null){state.events.unshift({id:crypto.randomUUID(),job_id:jobId,kind,detail,created_at:stamp()});}
-function findApplication(state,message){
- if(message.application_id)return state.jobs.find(j=>j.id===message.application_id);
- const id=jobIdentity(message.application_url);return id?state.jobs.find(j=>j.source==='wellfound'&&jobIdentity(j.url)===id):null;
-}
 function applyMessageStatus(state,message,job){
  if(!job)return;
  message.application_id=job.id;
  const previous=Date.parse(job.status_observed_at||job.applied_at||0)||0;
+ if(message.category==='application_acknowledgement'&&(!job.applied_at||Date.parse(job.applied_at)>Date.parse(message.received_at)))job.applied_at=message.received_at;
  if(Date.parse(message.received_at)<previous)return;
  const mapped={application_acknowledgement:'applied',recruiter_reply:'response',assessment:'assessment',interview_request:'response',interview_confirmed:'interview',rejection:'rejected',offer:'offer'}[message.category];
  if(!mapped)return;
+ if(['offer','rejected','expired','withdrawn','archived'].includes(job.status)&&job.status!==mapped){message.needs_review=true;return;}
+ if(mapped==='assessment'&&job.status==='interview')return;
  if(mapped==='applied'&&!['new','shortlisted','draft','applied'].includes(job.status))return;
  if(mapped==='response'&&['assessment','interview','offer','rejected','expired','withdrawn'].includes(job.status))return;
  if(mapped==='interview'&&!message.interview_at){message.needs_review=true;return;}
@@ -93,7 +94,8 @@ export async function ingestAccountUpdates(db,owner,input){
   if(!MESSAGE_CATEGORIES.includes(raw.category)||!clean(raw.message_id))throw Error('Each message needs a provider ID and a job-related category.');
   const id='gmail:'+email+':'+clean(raw.message_id,250);
   if(state.inbox.some(m=>m.id===id)){result.duplicates++;continue;}
-  const message={id,provider:'gmail',account_email:email,message_id:clean(raw.message_id,250),thread_id:clean(raw.thread_id,250),from:clean(raw.from,350),subject:clean(raw.subject,500),summary:clean(raw.summary,1800),category:raw.category,company:clean(raw.company,250),received_at:timestamp(raw.received_at,'Message receipt'),source_url:sourceURL(raw.source_url,'gmail'),application_id:null,application_url:raw.application_url?sourceURL(raw.application_url,'wellfound'):null,needs_review:raw.needs_review===true,reviewed:false,imported_at:stamp()};
+ const message={id,provider:'gmail',account_email:email,message_id:clean(raw.message_id,250),thread_id:clean(raw.thread_id,250),from:clean(raw.from,350),subject:clean(raw.subject,500),summary:clean(raw.summary,1800),category:raw.category,company:clean(raw.company,250),role:clean(raw.role,250),application_reference:clean(raw.application_reference,100),identity_confidence:raw.identity_confidence==='explicit'?'explicit':'partial',submission_confirmed:raw.submission_confirmed===true,received_at:timestamp(raw.received_at,'Message receipt'),source_url:sourceURL(raw.source_url,'gmail'),application_id:null,application_url:raw.application_url?applicationURL(raw.application_url):null,needs_review:raw.needs_review===true,reviewed:false,imported_at:stamp()};
+  if(raw.application_urls){if(!Array.isArray(raw.application_urls)||raw.application_urls.length>3)throw Error('At most three application links per email.');message.application_urls=raw.application_urls.map(applicationURL);}
   if(raw.application_id){if(!state.jobs.some(j=>j.id===raw.application_id))throw Error('Message application is not in this workspace.');message.application_id=raw.application_id;}
   if(!message.source_url)throw Error('A Gmail source link is required.');
   if(raw.action_at)message.action_at=timestamp(raw.action_at,'Action date');
@@ -102,7 +104,19 @@ export async function ingestAccountUpdates(db,owner,input){
   state.inbox.unshift(message);result.messages_added++;
   privateEvent(state,'email_received',`${message.company||message.from}: ${message.subject}`,message.application_id);
  }
- for(const message of state.inbox){const job=findApplication(state,message);if(job)applyMessageStatus(state,message,job);else if(!message.application_id)result.unmatched++;}
+ const chronological=[...state.inbox].sort((a,b)=>Date.parse(a.received_at)-Date.parse(b.received_at)||a.id.localeCompare(b.id));
+ const mailLinks=indexMailLinks(state);
+ // Receipts anchor conversations even when Gmail returns the newest replies first.
+ for(const message of chronological){
+  const match=matchMail(state,message,mailLinks);let job=match.job;
+  if(!job&&!message.match_locked&&match.reason==='No unique application match'&&message.category==='application_acknowledgement'&&message.submission_confirmed&&message.identity_confidence==='explicit'&&message.company&&message.role){
+   const created=createMailApplication(state,message);job=created.job;if(created.added)result.applications_added++;message.match_reason='application receipt';
+  }else message.match_reason=match.reason;
+  if(job){message.application_id=job.id;rememberMailLinks(mailLinks,job,message);applyMessageStatus(state,message,job);}
+ }
+ // Reconcile earlier messages against applications found later in the batch.
+ for(const message of chronological){if(!message.application_id&&!message.match_locked){const match=matchMail(state,message,mailLinks);message.match_reason=match.reason;if(match.job){applyMessageStatus(state,message,match.job);rememberMailLinks(mailLinks,match.job,message);}}}
+ result.unmatched=state.inbox.filter(m=>!m.application_id).length;
  if(input.provider==='wellfound'&&input.profile){
   for(const key of ['name','education','graduation','skills','projects','portfolio','summary'])if(input.profile[key])state.profile[key]=clean(input.profile[key],3000);
  }
@@ -116,6 +130,9 @@ export function updateInboxItem(state,id,input){
  if(Object.hasOwn(input,'application_id')){
   if(input.application_id&&!state.jobs.some(j=>j.id===input.application_id))throw Error('Application not found in your workspace.');
   item.application_id=input.application_id||null;
+  item.match_locked=true;item.match_reason='manual';
  }
+ if(input.create_application===true){if(item.application_id)throw Error('This message is already linked to an application.');const created=createMailApplication(state,item,{company:clean(input.company,250),role:clean(input.role,250)});item.application_id=created.job.id;item.match_locked=true;item.match_reason='manual';}
+ if(item.application_id)for(const message of (state.inbox||[]).filter(m=>m.application_id===item.application_id).sort((a,b)=>Date.parse(a.received_at)-Date.parse(b.received_at)))applyMessageStatus(state,message,state.jobs.find(j=>j.id===item.application_id));
  return {ok:true};
 }

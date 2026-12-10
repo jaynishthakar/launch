@@ -16,7 +16,7 @@ const production={...JSON.parse(await readFile('wrangler.jsonc','utf8')),name:co
  workflows:[{binding:'AGENT_WORKFLOW',name:config.workerName+'-agent',class_name:'LaunchAgentWorkflow'}],
  routes:[],workers_dev:config.workersDev===true,preview_urls:false,
  triggers:{crons:['0 */2 * * *','0 * * * *','30 14 * * *']},
- vars:{ENVIRONMENT:'production',APP_ORIGIN:'https://'+config.domain,AUTH_MODE:'device',ADMIN_EMAILS:config.adminEmails.join(','),AI_PROVIDER:config.aiProvider||'rules',AI_MODEL:config.aiModel||'',AI_INPUT_USD_PER_MILLION:String(config.aiInputUsdPerMillion||''),AI_OUTPUT_USD_PER_MILLION:String(config.aiOutputUsdPerMillion||''),GOOGLE_CLIENT_ID:config.googleClientId||''}
+ vars:{ENVIRONMENT:'production',APP_ORIGIN:'https://'+config.domain,AUTH_MODE:'device',ADMIN_EMAILS:config.adminEmails.join(','),AI_PROVIDER:config.aiProvider||'rules',AI_MODEL:config.aiModel||'',AI_INPUT_USD_PER_MILLION:String(config.aiInputUsdPerMillion||''),AI_OUTPUT_USD_PER_MILLION:String(config.aiOutputUsdPerMillion||''),...(config.googleClientId?{GOOGLE_CLIENT_ID:config.googleClientId}:{})}
 };
 await writeFile('wrangler.production.json',JSON.stringify(production,null,2)+'\n');
 const pages={$schema:'../../node_modules/wrangler/config-schema.json',name:config.pagesProjectName,pages_build_output_dir:'../../dist/pages',compatibility_date:'2026-12-05',services:[{binding:'BACKEND',service:config.workerName}]};

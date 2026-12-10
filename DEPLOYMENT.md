@@ -56,7 +56,7 @@ Gemini is the chosen model adapter, but no real key/request is configured yet. D
 
 ## 4. Optional Gmail consent
 
-Gmail setup is separate from browsing or device unlocking. Skip it if email syncing is not wanted.
+Gmail setup is separate from browsing or device unlocking. See [GMAIL_SETUP.md](GMAIL_SETUP.md) for the current setup helper and analyzer behavior. Skip it if email syncing is not wanted.
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), enable Gmail API and configure the consent audience/test users.
 2. Create an OAuth Web application client with redirect URI exactly `<APP_ORIGIN>/auth/gmail/callback`.
@@ -151,7 +151,7 @@ For stuck work, inspect the Workflow instance and D1 run before retrying. Succes
 
 ## Free-plan scan recovery
 
-Cloudflare Free limits a Workflow instance to 50 external requests across all steps, rather than resetting the allowance at each checkpoint. The first full Wellfound cloud scan retained 1,010 listings and 49 successful pages before exposing that platform limit. The runtime now hands off after 24 charged requests into deterministic continuation instances, keeping the same D1 run, step sequence, time ceiling and global budgets. Recovery preserved the source cursor and all listings, backed up the old public operational state, and cleared only the three platform-quota source errors before resuming. Existing step history is retained. Gmail batches are bounded to three pages of ten messages and preserve their cursor.
+Cloudflare Free limits a Workflow instance to 50 external requests across all steps, rather than resetting the allowance at each checkpoint. The first full Wellfound cloud scan retained 1,010 listings and 49 successful pages before exposing that platform limit. The runtime now hands off after 24 charged requests into deterministic continuation instances, keeping the same D1 run, step sequence, time ceiling and global budgets. Recovery preserved the source cursor and all listings, backed up the old public operational state, and cleared only the three platform-quota source errors before resuming. Existing step history is retained. Gmail batches now use one page of ten messages per Workflow instance, preserving their query and cursor across continuations. A worst-case batch costs 14 external requests, so all three attempts fit below the 50-request instance limit. Each original run retains its time, request and step budgets; any remaining cursor resumes on the next hourly run.
 
 ## Verified custom hostname
 

@@ -21,7 +21,7 @@ export async function runAgentWorkflow(env,event,step,{advance=advanceRun}={}){
    // Checkpoint the decision too, so replay cannot hand off at an earlier step.
    const current=await step.do('platform-budget-'+n,async()=>{const r=await readRun(env.DB,id);return {apiCalls:r.api_calls,status:r.status};});
    if(TERMINAL.includes(current.status))return {runId:id,status:current.status};
-   if(n>start&&current.apiCalls-initial.api_calls>=INSTANCE_REQUEST_THRESHOLD){
+   if(n>start&&(initial.objective==='gmail'||current.apiCalls-initial.api_calls>=INSTANCE_REQUEST_THRESHOLD)){
     return await step.do('continue-at-'+n,async()=>{
      const instanceId=await continuationId(id,n);
      try{await env.AGENT_WORKFLOW.create({id:instanceId,params:{runId:id,startStep:n}});}

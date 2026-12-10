@@ -6,6 +6,10 @@ import {logEvent,getSetting} from '../operations.js';
 const TERMINAL=['succeeded','partial','failed','budget_exhausted'];
 export async function startRun(env,{id=crypto.randomUUID(),owner='system',objective='discover',trigger='manual'}={}) {
   if(!['discover','wellfound','github','gmail','briefing'].includes(objective))throw Error('Unsupported objective.');
+  if(objective==='gmail'){
+    const active=await env.DB.prepare("SELECT id FROM agent_runs WHERE owner=? AND objective='gmail' AND status IN ('pending','running') AND created_at>? ORDER BY created_at DESC LIMIT 1").bind(owner,new Date(Date.now()-110*60000).toISOString()).first();
+    if(active)return readRun(env.DB,active.id);
+  }
   const run=await createRun(env.DB,{id,owner,objective,trigger,limits:limitsFor(env)});
   try {await env.AGENT_WORKFLOW.create({id,params:{runId:id}});}catch(error){
     // An existing deterministic instance means a duplicate cron/webhook was already accepted.
@@ -25,8 +29,7 @@ export async function advanceRun(env,id,number,{execute=executeTool,choose=model
   let allowed=eligibleTools(run,observations,now);
   const tried=(await env.DB.prepare("SELECT DISTINCT tool FROM agent_steps WHERE run_id=? AND status='succeeded'").bind(id).all()).results.map(s=>s.tool);
   const untouched=allowed.filter(tool=>!tried.includes(tool));if(untouched.length)allowed=untouched;
-  // After a single private operation, finish. Public tools continue only while a scan remains due.
-  if(number>0&&['gmail','briefing'].includes(run.objective))allowed=[];
+  if(number>0&&run.objective==='briefing')allowed=[];
   if(!allowed.length){
     if(['discover','wellfound'].includes(run.objective)&&observations.wellfound.status==='scanning')return {done:false,waitMs:61000};
     const relevant=run.objective==='github'?[observations.github]:run.objective==='wellfound'?[observations.wellfound]:run.objective==='discover'?Object.values(observations):[];
@@ -53,9 +56,10 @@ export async function advanceRun(env,id,number,{execute=executeTool,choose=model
   try {
     const result=await execute(env,run,decision.tool);
     if(JSON.stringify(result.errors||[]).includes('budget exhausted')){await env.DB.prepare("UPDATE agent_steps SET status='failed',error='Source API budget exhausted.',completed_at=? WHERE run_id=? AND step_number=?").bind(new Date().toISOString(),id,number).run();await finishRun(env.DB,id,'budget_exhausted',{},'Source API budget exhausted; cached data and scan cursor retained.');return {done:true,status:'budget_exhausted'};}
-    const privateOperation=['sync_gmail','save_briefing'].includes(decision.tool);
+    const gmailBacklog=decision.tool==='sync_gmail'&&result.status==='partial'&&result.truncated===true;
+    const privateOperation=['sync_gmail','save_briefing'].includes(decision.tool)&&!gmailBacklog;
     const terminalStatus=result.status==='partial'?'partial':result.status==='error'?'failed':'succeeded';
-    const outcome={done:privateOperation,...(privateOperation?{status:terminalStatus}:{}),waitMs:decision.tool==='refresh_wellfound'&&result.status==='scanning'?Math.max(61000,result.retry_after_ms||0):0,result,decision:decisionMeta};
+    const outcome={done:privateOperation,...(privateOperation?{status:terminalStatus}:{}),waitMs:gmailBacklog?61000:decision.tool==='refresh_wellfound'&&result.status==='scanning'?Math.max(61000,result.retry_after_ms||0):0,result,decision:decisionMeta};
     await env.DB.prepare("UPDATE agent_steps SET status='succeeded',result=?,completed_at=? WHERE run_id=? AND step_number=?").bind(JSON.stringify(outcome),new Date().toISOString(),id,number).run();
     logEvent('agent_step',{run_id:id,step:number,tool:decision.tool,status:result.status});
     if(privateOperation)await finishRun(env.DB,id,terminalStatus,result);

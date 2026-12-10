@@ -1,6 +1,8 @@
 import {boundedText} from './network.js';
 import {getAccountSyncContext,ingestAccountUpdates} from './account-sync.js';
 import {getSetting,setSetting} from './operations.js';
+import {analyzeGmailMessage} from './mail-analysis.js';
+export {classifyJobMail} from './mail-analysis.js';
 
 const encoder=new TextEncoder();
 const b64=bytes=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
@@ -33,21 +35,20 @@ export async function finishGmailAuth(request,env,identity,{fetcher=fetch}={}){
   const refresh=tokens.refresh_token||(old?.account_email===profile.emailAddress?await decryptToken(env,identity.id,old.encrypted_token):null);
   if(!refresh)throw Error('Google did not grant offline access. Reconnect and approve read-only access.');
   await env.DB.prepare("INSERT INTO account_connections(owner,provider,account_email,encrypted_token,updated_at) VALUES(?,'gmail',?,?,?) ON CONFLICT(owner,provider) DO UPDATE SET account_email=excluded.account_email,encrypted_token=excluded.encrypted_token,updated_at=excluded.updated_at").bind(identity.id,profile.emailAddress.toLowerCase(),await encryptToken(env,identity.id,refresh),new Date().toISOString()).run();
+  if(old?.account_email!==profile.emailAddress.toLowerCase())await setSetting(env.DB,'gmail-progress:'+identity.id,{});
   return new Response(null,{status:302,headers:{Location:cfg.origin+'/?gmail=connected','Cache-Control':'no-store','Set-Cookie':'__Host-launch_oauth=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0'}});
 }
-export function classifyJobMail(subject,body){
-  const text=(subject+' '+body).slice(0,16000);
-  if(/newsletter|job alert|recommended jobs|jobs for you|verify your|security alert/i.test(subject))return null;
-  if(/(?:application|candidacy).{0,80}(?:unsuccessful|not moving forward|not selected)|unfortunately.{0,100}(?:application|position)|regret to inform/i.test(text))return 'rejection';
-  if(/(?:coding|technical|online|take.home) (?:assessment|test|challenge)|complete.{0,30}assessment/i.test(text))return 'assessment';
-  if(/(?:interview invitation|schedule (?:an?|your) interview|interview availability)/i.test(subject))return 'interview_request';
-  if(/(?:offer letter|employment offer|offer of employment)/i.test(subject))return 'offer';
-  if(/(?:application.{0,40}(?:received|submitted|confirmation)|thank you for applying|thanks for applying)/i.test(text))return 'application_acknowledgement';
-  if(/(?:your application|following up.{0,40}application|re:.*(?:intern|engineer|developer))/i.test(subject))return 'recruiter_reply';
-  return null;
+export async function gmailStatus(env,owner){
+ const progress=await getSetting(env.DB,'gmail-progress:'+owner,{}),settings=await getSetting(env.DB,'gmail-settings:'+owner,{history_days:180});
+ return {history_days:settings.history_days,backlog_remaining:Boolean(progress.next_page),last_complete_at:progress.last_complete_at||null,cycle_started_at:progress.cycle_started_at||null,examined:progress.examined||0,messages_added:progress.messages_added||0,applications_added:progress.applications_added||0};
 }
-function mailText(payload){
-  const all=[];const visit=(p,depth=0)=>{if(!p||depth>8||all.join('').length>20000)return;if(p.mimeType==='text/plain'&&p.body?.data){try{all.push(new TextDecoder().decode(unb64(p.body.data)));}catch{}}for(const child of (p.parts||[]).slice(0,30))visit(child,depth+1);};visit(payload);return all.join('\n').slice(0,20000);
+export async function configureGmailScan(env,owner,input){
+ if(![30,90,180,365].includes(input.history_days))throw Object.assign(Error('Choose 30, 90, 180 or 365 days.'),{status:400});
+ const active=await env.DB.prepare("SELECT id FROM agent_runs WHERE owner=? AND objective='gmail' AND status IN ('pending','running') AND created_at>?").bind(owner,new Date(Date.now()-110*60000).toISOString()).first();
+ if(active)throw Object.assign(Error('Wait for the current email scan to finish before changing its history window.'),{status:409});
+ await setSetting(env.DB,'gmail-settings:'+owner,{history_days:input.history_days});
+ await setSetting(env.DB,'gmail-progress:'+owner,{});
+ return gmailStatus(env,owner);
 }
 export async function syncGmail(env,owner,{fetcher=fetch,charge=async()=>{}}={}){
   oauthConfig(env);
@@ -58,28 +59,26 @@ export async function syncGmail(env,owner,{fetcher=fetch,charge=async()=>{}}={})
   const profile=await get('profile');if(profile.emailAddress?.toLowerCase()!==connection.account_email)throw Error('Mailbox identity mismatch. No import performed.');
   const context=await getAccountSyncContext(env.DB,owner),known=new Set(context.known_messages.filter(m=>m.account_email===connection.account_email).map(m=>m.message_id));
   const progressKey='gmail-progress:'+owner,progress=await getSetting(env.DB,progressKey,{});
-  const until=Math.floor(Date.now()/1000),since=Math.floor((progress.last_complete_at?Date.parse(progress.last_complete_at)-86400000:Date.now()-7*86400000)/1000);
-  const q=progress.query||`after:${since} before:${until} -category:promotions -category:social (application OR recruiter OR assessment OR interview OR "offer letter")`;
+  const settings=await getSetting(env.DB,'gmail-settings:'+owner,{history_days:180});
+  const until=Math.floor(Date.now()/1000),since=Math.floor((progress.last_complete_at?Date.parse(progress.last_complete_at)-86400000:Date.now()-settings.history_days*86400000)/1000);
+  const q=progress.query||`after:${since} before:${until} -in:sent -in:drafts -category:promotions -category:social (application OR applying OR recruiter OR recruiting OR assessment OR interview OR candidacy OR "offer letter")`;
   const cycleEnd=progress.cycle_end||new Date().toISOString();
   const messages=[];let next=progress.next_page||'',examined=0,restarted=false;
-  for(let page=0;page<3;page++){
+  for(let page=0;page<1;page++){
     let list;
-    // Three pages of ten messages plus listing/token requests fit the free
-    // Workflow instance's 50-request limit. The stored cursor resumes later.
+    // One ten-message page costs at most 14 requests, including a stale cursor
+    // restart. All three Workflow attempts fit its 50-request instance limit.
     try{list=await get('messages?'+new URLSearchParams({q,maxResults:'10',...(next?{pageToken:next}:{})}));}
     catch(error){if(error.status!==400||!next||restarted)throw error;next='';restarted=true;list=await get('messages?'+new URLSearchParams({q,maxResults:'10'}));}
-    for(const item of list.messages||[]){if(known.has(item.id))continue;const m=await get('messages/'+encodeURIComponent(item.id)+'?format=full');examined++;
-      const headers=Object.fromEntries((m.payload?.headers||[]).map(h=>[h.name.toLowerCase(),h.value]));
-      const body=mailText(m.payload),subject=String(headers.subject||'').slice(0,500),category=classifyJobMail(subject,body||m.snippet||'');if(!category)continue;
-      const date=new Date(Number(m.internalDate));if(!Number.isFinite(date.getTime()))continue;
-      const candidate=body.match(/https:\/\/(?:www\.)?wellfound\.com\/jobs\/\d+[-a-zA-Z0-9%]*/)?.[0];
-      messages.push({message_id:m.id,thread_id:m.threadId,from:String(headers.from||'').slice(0,350),subject,summary:String(m.snippet||subject).replace(/<[^>]*>/g,' ').slice(0,1200),category,received_at:date.toISOString(),source_url:'https://mail.google.com/mail/u/0/#all/'+m.id,needs_review:true,...(candidate?{application_url:candidate}:{})});
+    for(const item of (list.messages||[]).slice(0,10)){if(known.has(item.id))continue;const m=await get('messages/'+encodeURIComponent(item.id)+'?format=full');examined++;
+      const analyzed=analyzeGmailMessage(m);if(analyzed)messages.push(analyzed);
     }
     next=list.nextPageToken||'';if(!next)break;
   }
   const result=await ingestAccountUpdates(env.DB,owner,{provider:'gmail',account_email:connection.account_email,verified_source:true,checked_at:new Date().toISOString(),messages});
   const saved=await getAccountSyncContext(env.DB,owner);
   if(messages.some(m=>!saved.known_messages.some(k=>k.message_id===m.message_id&&k.account_email===connection.account_email)))throw Error('Imported messages could not be verified.');
-  await setSetting(env.DB,progressKey,next?{query:q,next_page:next,cycle_end:cycleEnd,last_complete_at:progress.last_complete_at||null}:{last_complete_at:cycleEnd});
-  return {status:next?'partial':'healthy',examined,messages_added:result.messages_added,duplicates:result.duplicates,truncated:Boolean(next),note:next?'More candidate emails remain; review coverage.':'Read-only mailbox check completed.'};
+  const counts={examined:(progress.query?progress.examined||0:0)+examined,messages_added:(progress.query?progress.messages_added||0:0)+result.messages_added,applications_added:(progress.query?progress.applications_added||0:0)+result.applications_added,cycle_started_at:progress.query?progress.cycle_started_at:new Date().toISOString()};
+  await setSetting(env.DB,progressKey,next?{...counts,query:q,next_page:next,cycle_end:cycleEnd,last_complete_at:progress.last_complete_at||null}:{...counts,last_complete_at:cycleEnd});
+  return {status:next?'partial':'healthy',examined,messages_added:result.messages_added,applications_added:result.applications_added,unmatched:result.unmatched,duplicates:result.duplicates,truncated:Boolean(next),note:next?'Continuing the saved mailbox scan in another batch.':'Read-only mailbox scan completed; unmatched messages need review.'};
 }

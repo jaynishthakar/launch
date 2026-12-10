@@ -11,12 +11,16 @@ export function canonical(raw,source){
   if(!['wellfound.com','www.wellfound.com'].includes(u.hostname)||!/^\/jobs\/\d+/.test(u.pathname))throw Error('Use a direct https://wellfound.com/jobs/<id> link.');
   return 'https://wellfound.com'+u.pathname.replace(/\/$/,'');
  }
+ if(source==='email'){
+  if(u.hostname!=='mail.google.com'||u.port||!/^#(?:all|inbox)\/[a-zA-Z0-9_-]+$/.test(u.hash))throw Error('Use the original Gmail message link.');
+  return u.origin+u.pathname+u.hash;
+ }
  u.hash='';return u.href;
 }
 function text(v,max=30000){return String(v??'').trim().slice(0,max);}
 function log(state,job,kind){state.events.unshift({id:crypto.randomUUID(),job_id:job.id,kind,detail:`${job.company}: ${job.title}`,created_at:stamp()});}
 export function add(state,input){
- const source=input.source||'wellfound';if(!['wellfound','github','linkedin'].includes(source))throw Error('Unknown source.');
+ const source=input.source||'wellfound';if(!['wellfound','github','linkedin','email'].includes(source))throw Error('Unknown source.');
  const url=canonical(input.url,source);const identity=source==='wellfound'?url.match(/\/jobs\/(\d+)/)[1]:null;const found=state.jobs.find(j=>j.url===url||(identity&&j.source==='wellfound'&&j.url.match(/\/jobs\/(\d+)/)?.[1]===identity));if(found){if(identity&&/\/jobs\/\d+-/.test(url))found.url=url;return {duplicate:true,id:found.id};}
  if(!text(input.title)||!text(input.company))throw Error('Title and company are required.');
  const job={id:crypto.randomUUID(),source,url,title:text(input.title,300),company:text(input.company,300),location:text(input.location,300),description:text(input.description),note:'',evidence:'',status:'new',created_at:stamp(),updated_at:stamp(),applied_at:'',interview_at:'',interview_link:''};

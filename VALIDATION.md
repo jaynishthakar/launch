@@ -5,7 +5,7 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Check | Result | Scope |
 | --- | --- | --- |
 | Audit before rewrite | Completed | All existing UI/backend/schema/configuration/assets/documentation areas inventoried |
-| Regression/security tests | 91 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
+| Regression/security tests | 105 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
 | Bundle | Passed | React UI, standalone HTTP test bundle, native Workflow Worker and Pages advanced-mode entrypoint |
 | Wrangler dry run | Passed | Worker bindings and native Workflow class accepted; no deployment performed |
 | Local D1 migrations | Passed | All five migrations executed in Cloudflare's local runtime |
@@ -27,7 +27,7 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Pages production gateway | Passed | Deployed to the confirmed Pages hostname; public endpoints return 200 and private endpoints return 401 anonymously |
 | Free-plan request recovery | Passed in the cloud | Original run succeeded across continuation instances: 20 steps, 116 charged API requests; all 112 Wellfound pages scanned, eight sources complete, 2,240 listings and no remaining source errors. Original budgets and cache were preserved |
 | Live Gemini request | Not run | No user API key configured; adapters tested with deterministic responses |
-| Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; direct read-only protocol and dedup tested with mocks |
+| Live Gmail OAuth/mailbox | Not connected | OAuth client/secrets/consent needed; read-only OAuth, 180-day resumable scan, HTML/plain receipt analysis, conservative matching, status chronology, manual corrections, owner isolation and backup round-trip tested with mocks; real mailbox consent still required |
 | Private production data transfer | Not performed | Requires fresh old-Site export and independent authenticated workspace |
 | GitHub review branch | Published | `cloudflare-migration` pushed to the requested repository; main and the old Site unchanged; independent Worker deployment is live |
 
@@ -48,3 +48,9 @@ Wrangler local multi-config development required an ignored prebuilt backend con
 ## Deployment updates on 7 December
 
 The GitHub-connected Cloudflare build completed as 100% Ready from `cloudflare-migration`. A minimal Pages project-create payload succeeded after the CLI payload failed. Pages required account selection through the process environment rather than an `account_id` configuration field; the deployment runner now supplies that correctly. Both the standard Worker URL and Pages URL pass read-only public/private-boundary checks. The custom hostname is associated in Pages; the owner added the external CNAME and the custom domain passed HTTPS and API verification.
+
+## Email analyzer — 10 December 2026
+
+Added conservative plain/HTML receipt analysis, automatic application creation, mailbox-bound thread and job-link matching, unique company/role matching, ambiguous-message review, manual corrections, and Email tracker. The default backfill is 180 days with owner-scoped history settings and hourly incremental checks. Each Gmail batch now uses its own bounded Workflow instance, so retry attempts stay below the platform subrequest limit. Scan coverage and last full completion appear in Accounts. Google credentials and real mailbox consent remain pending; mailbox operation is not declared active.
+
+Validation: 105 tests passed, production Worker dry-run passed, Pages bundle check passed, and Windows setup-helper syntax checked. The browser could not reach the isolated local preview; private-screen visual inspection remains pending. Public deployment/reachability is verified separately after publishing.

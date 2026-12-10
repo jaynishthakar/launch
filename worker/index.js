@@ -3,7 +3,7 @@ import {authenticate,sameOriginJSON,readJSON,readText} from './auth.js';
 import {rateLimit,getSetting,setSetting} from './operations.js';
 import {startRun} from './agent/orchestrator.js';
 import {listRuns} from './agent/store.js';
-import {beginGmailAuth,finishGmailAuth} from './gmail.js';
+import {beginGmailAuth,finishGmailAuth,gmailStatus,configureGmailScan} from './gmail.js';
 import {importWorkspace} from './migration.js';
 import {createSourceFetcher} from './network.js';
 import {initial,mutate,report,summary,today} from './model.js';
@@ -41,7 +41,7 @@ export default {async fetch(request,env,ctx){
   if(!await rateLimit(env.DB,'webhook',{limit:10,windowMs:3600000}))return reply({error:'Rate limit exceeded'},429);
   const run=await startRun(env,{id:'event-'+input.event_id,objective:'discover',trigger:'webhook'});return reply({run_id:run.id,status:run.status},202);
  }
- if(['/api/agent/runs','/api/agent/run','/api/automation','/api/connections','/api/restore'].includes(path)||path.startsWith('/api/agent/runs/')){
+ if(['/api/agent/runs','/api/agent/run','/api/automation','/api/connections','/api/gmail/settings','/api/gmail/disconnect','/api/restore'].includes(path)||path.startsWith('/api/agent/runs/')){
   if(!identity)return reply({error:'Unlock this device to access your workspace.'},401);
   if(!env.DB)return reply({error:'Storage is unavailable'},503);
   if(request.method==='POST'&&!sameOriginJSON(request))return reply({error:'Same-origin JSON requests required'},403);
@@ -56,6 +56,7 @@ export default {async fetch(request,env,ctx){
    const input=await readJSON(request,4096),objective=input.objective||'discover';
    if(!['discover','wellfound','github','gmail','briefing'].includes(objective))return reply({error:'Unknown objective'},400);
    if(['discover','wellfound','github'].includes(objective)&&!identity.admin)return reply({error:'Admin access required'},403);
+   if(objective==='gmail'&&!await env.DB.prepare("SELECT owner FROM account_connections WHERE owner=? AND provider='gmail'").bind(owner).first())return reply({error:'Connect Gmail in Accounts before scanning.'},400);
    if(!await rateLimit(env.DB,'run:'+owner,{limit:6,windowMs:3600000}))return reply({error:'Hourly run limit exceeded'},429);
    const run=await startRun(env,{owner:['discover','wellfound','github'].includes(objective)?'system':owner,objective});return reply({run_id:run.id,status:run.status},202);
   }
@@ -65,7 +66,14 @@ export default {async fetch(request,env,ctx){
    if(request.method==='POST'){const input=await readJSON(request,4096);if(typeof input.enabled!=='boolean')return reply({error:'enabled must be boolean'},400);await setSetting(env.DB,'automation',{enabled:input.enabled});return reply({enabled:input.enabled});}
   }
   if(path==='/api/connections'&&request.method==='GET'){
-   const rows=await env.DB.prepare('SELECT provider,account_email,updated_at FROM account_connections WHERE owner=?').bind(owner).all();return reply({connections:rows.results,gmail_configured:Boolean(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.APP_ORIGIN)});
+   const rows=await env.DB.prepare('SELECT provider,account_email,updated_at FROM account_connections WHERE owner=?').bind(owner).all();
+   const run=await env.DB.prepare("SELECT id,status,created_at,updated_at FROM agent_runs WHERE owner=? AND objective='gmail' ORDER BY created_at DESC LIMIT 1").bind(owner).first();
+   return reply({connections:rows.results,gmail_configured:Boolean(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET&&env.TOKEN_ENCRYPTION_KEY&&env.APP_ORIGIN),gmail_scan:await gmailStatus(env,owner),gmail_run:run});
+  }
+  if(path==='/api/gmail/settings'&&request.method==='POST')return reply(await configureGmailScan(env,owner,await readJSON(request,4096)));
+  if(path==='/api/gmail/disconnect'&&request.method==='POST'){
+   await env.DB.prepare("DELETE FROM account_connections WHERE owner=? AND provider='gmail'").bind(owner).run();
+   return reply({ok:true});
   }
   if(path==='/api/restore'&&request.method==='POST')return reply(await importWorkspace(env.DB,owner,await readJSON(request,2000000)));
   return reply({error:'Method not allowed'},405);
