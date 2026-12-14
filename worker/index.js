@@ -4,6 +4,7 @@ import {rateLimit,getSetting,setSetting} from './operations.js';
 import {startRun} from './agent/orchestrator.js';
 import {listRuns} from './agent/store.js';
 import {beginGmailAuth,finishGmailAuth,gmailStatus,configureGmailScan} from './gmail.js';
+import {gmailErrorReport} from './gmail-errors.js';
 import {importWorkspace} from './migration.js';
 import {createSourceFetcher} from './network.js';
 import {initial,mutate,report,summary,today} from './model.js';
@@ -27,7 +28,12 @@ export default {async fetch(request,env,ctx){
  if(path.startsWith('/auth/gmail/')){
   if(!identity)return reply({error:'Unlock this device before connecting Gmail.'},401);
   if(request.method!=='GET')return reply({error:'Method not allowed'},405);
-  try{return path==='/auth/gmail/start'?await beginGmailAuth(request,env,identity):path==='/auth/gmail/callback'?await finishGmailAuth(request,env,identity):reply({error:'Not found'},404);}catch{return reply({error:'Gmail connection failed. Check OAuth configuration and reconnect.'},400);}
+  try{return path==='/auth/gmail/start'?await beginGmailAuth(request,env,identity):path==='/auth/gmail/callback'?await finishGmailAuth(request,env,identity):reply({error:'Not found'},404);}catch(error){
+   const diagnostic={...gmailErrorReport(error,path.endsWith('/start')?'start':'callback'),checked_at:new Date().toISOString()};
+   try{await setSetting(env.DB,'gmail-connection-issue:'+owner,diagnostic);}catch{}
+   console.log(JSON.stringify({event:'gmail_connection_failed',...diagnostic}));
+   return reply(diagnostic,400);
+  }
  }
  if(path==='/api/events'&&request.method==='POST'){
   // Signed application event; the secret is never included in URLs or browser bundles.

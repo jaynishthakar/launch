@@ -5,7 +5,7 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Check | Result | Scope |
 | --- | --- | --- |
 | Audit before rewrite | Completed | All existing UI/backend/schema/configuration/assets/documentation areas inventoried |
-| Regression/security tests | 105 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
+| Regression/security tests | 111 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
 | Bundle | Passed | React UI, standalone HTTP test bundle, native Workflow Worker and Pages advanced-mode entrypoint |
 | Wrangler dry run | Passed | Worker bindings and native Workflow class accepted; no deployment performed |
 | Local D1 migrations | Passed | All five migrations executed in Cloudflare's local runtime |
@@ -56,3 +56,7 @@ Added conservative plain/HTML receipt analysis, automatic application creation, 
 Validation: 105 tests passed, production Worker dry-run passed, Pages bundle check passed, and Windows setup-helper syntax checked. The browser could not reach the isolated local preview; private-screen visual inspection remains pending. Public deployment/reachability is verified separately after publishing.
 
 Deployed 10 December 2026: Worker version `f162082f-266b-4845-ac88-552d6350258e`, source commit `e20f2e3`. [GitHub validation](https://github.com/jaynishthakar/launch/actions/runs/48543966303) passed. The custom-domain bundle contains Email tracker and Scan emails now. Public routes returned 200; personal exports, connections, Gmail controls, automation/history and saved reports denied anonymous requests with 401. Existing discovery, hourly Gmail and daily briefing triggers remain deployed. No Google/owner/encryption secrets were installed during feature deployment, so real email collection is still pending setup and consent.
+
+## Gmail connection diagnostics — 14 December 2026
+
+The owner/device key and all three Google/encryption secrets are installed. A connection attempt failed behind the original catch-all message; no saved Gmail connection was present. The OAuth handler now returns fixed actionable messages and owner-scoped diagnostics for missing cookies, expired state, incorrect origin, invalid encryption configuration, rejected Google credentials, disabled Gmail API, missing scope, and Personal-mode account mismatch. Provider response bodies, authorization codes, cookies, account details and keys are excluded from diagnostic storage/logs. State validation, PKCE, single-use requests, read-only permission and encrypted owner-bound refresh tokens are retained. The encryption key and origin are validated before redirecting to Google. 111 tests pass, including new callback and diagnostic privacy regressions. A fresh user-consented connection is needed to identify the original Google-side failure and verify live mailbox operation.

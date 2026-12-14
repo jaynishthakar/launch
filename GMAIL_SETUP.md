@@ -51,3 +51,9 @@ If Wrangler is logged out, run `npx wrangler login` from the repository first an
 - Disconnect removes the saved mailbox credential while keeping imported records. You can revoke Launch's grant from your Google account separately. No email is sent, deleted, marked read or relabeled by Launch.
 
 Live Google consent, mailbox import and a natural hourly Gmail run must be verified before describing mailbox tracking as active.
+
+## Connection troubleshooting
+
+Accounts retains the last connection issue privately. Start a fresh connection from the custom domain; do not refresh a failed callback URL or share its query string. `gmail_api_disabled` means enable Gmail API in the project owning the downloaded OAuth client. `google_client_rejected` means install the matching Web client ID and secret from the same JSON. `oauth_cookie_missing` means start again in a direct browser tab on the custom domain. `oauth_expired` requires a new authorization request. `google_account_mismatch` requires the account that created the Personal-mode client. Safe diagnostic codes and stages can be shared without sharing secrets.
+
+For a new connection used only by you, Google now provides [Personal-mode onboarding](https://console.cloud.google.com/auth/overview/personal). Choose Web application and the same exact callback URI above. This mode is restricted to the creator's account and avoids Testing-mode seven-day expiry. Existing External apps cannot be converted to Personal; create a separate Personal-mode project if using this route, enable Gmail API in that project, then install its downloaded Web-client JSON with the existing helper. See [Google's Personal-mode documentation](https://support.google.com/cloud/answer/15544987?hl=en).
