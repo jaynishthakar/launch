@@ -156,3 +156,7 @@ Cloudflare Free limits a Workflow instance to 50 external requests across all st
 ## Verified custom hostname
 
 On 7 December 2026, the external CNAME was confirmed, Cloudflare DNS verification and certificate validation reached Active, HTTP redirected to HTTPS, and the custom hostname served UI/assets/feeds successfully. Anonymous private routes returned 401. The local deployment settings and Cloudflare Git build variable use the custom hostname as the application origin. Nameservers and the existing unrelated website record were preserved.
+
+## Runtime compatibility for Google OAuth
+
+The Worker uses `redirect: error` to prevent credential-bearing requests from following redirects. With the pinned compatibility date 2026-12-04, Cloudflare requires the explicit `fetch_redirect_error` flag. Without it, Google token exchange fails before a network request is made. Keep that flag in the base config and regenerated production config; production generation and workerd tests cover it. Cloudflare documents the gate in its [redirect-mode changelog](https://developers.cloudflare.com/changelog/post/2026-11-28-fetch-redirect-error/). The Pages gateway does not make these credential-bearing Google requests.

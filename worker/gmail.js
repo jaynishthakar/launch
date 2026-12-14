@@ -1,4 +1,4 @@
-import {boundedText} from './network.js';
+import {googleJSON as jsonFetch} from './google-http.js';
 import {getAccountSyncContext,ingestAccountUpdates} from './account-sync.js';
 import {getSetting,setSetting} from './operations.js';
 import {analyzeGmailMessage} from './mail-analysis.js';
@@ -13,13 +13,6 @@ async function tokenKey(env){let bytes;try{bytes=unb64(env.TOKEN_ENCRYPTION_KEY|
 export async function encryptToken(env,owner,value){const iv=crypto.getRandomValues(new Uint8Array(12));const body=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(owner)},await tokenKey(env),encoder.encode(value));return b64(iv)+'.'+b64(new Uint8Array(body));}
 export async function decryptToken(env,owner,value){const [iv,body]=value.split('.');return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(owner)},await tokenKey(env),unb64(body)));}
 function oauthConfig(env){let u;try{u=new URL(env.APP_ORIGIN||'http://invalid.local');}catch{throw gmailError('oauth_origin_invalid',{gmailStage:'configuration'});}if(u.protocol!=='https:'||u.pathname!=='/'||u.search||u.hash||u.username||u.password)throw gmailError('oauth_origin_invalid',{gmailStage:'configuration'});if(!String(env.GOOGLE_CLIENT_ID||'').trim()||!String(env.GOOGLE_CLIENT_SECRET||'').trim())throw gmailError('oauth_not_configured',{gmailStage:'configuration'});return {origin:u.origin,redirect:u.origin+'/auth/gmail/callback'};}
-async function jsonFetch(url,options,fetcher=fetch){
- const stage=url.startsWith('https://oauth2.googleapis.com/')?'token_exchange':url.endsWith('/profile')?'gmail_profile':'gmail_read';
- let response;try{response=await fetcher(url,{...options,redirect:'error',signal:AbortSignal.timeout(20000)});}catch{throw gmailError('google_request_failed',{gmailStage:stage});}
- let body;try{body=JSON.parse(await boundedText(response,2000000));}catch{if(!response.ok)throw googleError(response.status,null,stage);throw gmailError('google_response_invalid',{gmailStage:stage});}
- if(!response.ok)throw googleError(response.status,body,stage);
- return body;
-}
 async function exchange(env,body,fetcher){return jsonFetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({...body,client_id:String(env.GOOGLE_CLIENT_ID||'').trim(),client_secret:String(env.GOOGLE_CLIENT_SECRET||'').trim()})},fetcher);}
 export async function beginGmailAuth(request,env,identity){
   const cfg=oauthConfig(env),state=b64(crypto.getRandomValues(new Uint8Array(32))),verifier=b64(crypto.getRandomValues(new Uint8Array(48)));
