@@ -5,7 +5,7 @@ Updated 7 December 2026: the application Worker is live on its standard Workers 
 | Check | Result | Scope |
 | --- | --- | --- |
 | Audit before rewrite | Completed | All existing UI/backend/schema/configuration/assets/documentation areas inventoried |
-| Regression/security tests | 114 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
+| Regression/security tests | 121 tests passed | Original 59 plus device unlock/expiry/rotation/logout, Pages request forwarding and production config isolation, free-tier continuation/replay/shared-budget coverage, independent auth, migration, scoping, budgets, retry/checkpoint, cron/event idempotency, network policy, providers, OAuth and Gmail pagination |
 | Bundle | Passed | React UI, standalone HTTP test bundle, native Workflow Worker and Pages advanced-mode entrypoint |
 | Wrangler dry run | Passed | Worker bindings and native Workflow class accepted; no deployment performed |
 | Local D1 migrations | Passed | All five migrations executed in Cloudflare's local runtime |
@@ -64,3 +64,7 @@ The owner/device key and all three Google/encryption secrets are installed. A co
 ## Confirmed Gmail transport fix — 14 December 2026
 
 Reproduced the connection failure in workerd using the deployed 2026-12-04 compatibility date: `redirect: error` throws an immediate TypeError because `fetch_redirect_error` was not enabled; no Google request is sent. Added that explicit flag to the base Worker config, inherited by production generation. The original strict redirect rejection remains enabled. With the flag, the same runtime reaches Google's real token service and receives the expected HTTP 400 for dummy credentials. Three network-isolated workerd regressions verify token POST/profile GET success, refusal to forward credentials to a redirect target, and reproduction of the original pre-network failure without the flag. Full suite: 114 tests. The existing Node callback tests still verify state, PKCE, privacy and token encryption. Real mailbox connection still requires a fresh user consent flow; refreshing the consumed callback correctly yields oauth_expired.
+
+## Inbox dismissal — 15 December 2026
+
+Inbox now offers Dismiss from tracker and a Dismissed folder with Restore to inbox. Dismissed provider IDs remain known to Gmail sync, so a history rescan does not fetch/re-import them. Dismissed messages are excluded from matching/status reconciliation, unmatched counts, linked-email counts and the digest reply section. Existing application records and original Gmail messages are retained. Export/import preserves the dismissal timestamp. No schema migration or mailbox-write scope is needed. Validation: 121 tests passed, including dismissal/restore persistence, duplicate suppression, discarded thread anchors, Gmail GET-only scanning, owner/CSRF controls, backup round-trip and rendered default-inbox visibility.

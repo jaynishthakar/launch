@@ -29,7 +29,7 @@ export function validateExport(input){
     const out={};for(const k of ['id','provider','account_email','message_id','thread_id','from','subject','summary','category','company','role','application_reference','identity_confidence','match_reason'])out[k]=text(m[k]||'',k==='summary'?1800:1000);
     out.match_locked=m.match_locked===true;out.submission_confirmed=m.submission_confirmed===true;
     out.source_url=u.href;out.received_at=date(m.received_at);out.imported_at=date(m.imported_at||m.received_at);out.application_id=ids.has(m.application_id)?m.application_id:null;out.reviewed=m.reviewed===true;out.needs_review=m.needs_review===true;
-    for(const k of ['action_at','interview_at'])if(m[k])out[k]=date(m[k]);
+    for(const k of ['action_at','interview_at','dismissed_at'])if(m[k])out[k]=date(m[k]);
     if(m.interview_link)out.interview_link=canonical(m.interview_link);
     if(m.application_url)out.application_url=canonical(m.application_url);
     if(m.application_urls){if(!Array.isArray(m.application_urls)||m.application_urls.length>3)throw Error('Invalid application links.');out.application_urls=m.application_urls.map(u=>canonical(u));}

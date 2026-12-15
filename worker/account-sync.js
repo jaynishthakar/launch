@@ -38,7 +38,7 @@ async function saveOwned(db,owner,state,revision){
 }
 function privateEvent(state,kind,detail,jobId=null){state.events.unshift({id:crypto.randomUUID(),job_id:jobId,kind,detail,created_at:stamp()});}
 function applyMessageStatus(state,message,job){
- if(!job)return;
+ if(!job||message.dismissed_at)return;
  message.application_id=job.id;
  const previous=Date.parse(job.status_observed_at||job.applied_at||0)||0;
  if(message.category==='application_acknowledgement'&&(!job.applied_at||Date.parse(job.applied_at)>Date.parse(message.received_at)))job.applied_at=message.received_at;
@@ -59,7 +59,7 @@ function applyMessageStatus(state,message,job){
 }
 export async function getAccountSyncContext(db,owner){
  const {state}=await ownedState(db,owner);
- return {account_sync:state.account_sync,applications:state.jobs.map(j=>({id:j.id,source:j.source,url:j.url,title:j.title,company:j.company,status:j.status,source_status:j.source_status||null})),known_messages:state.inbox.map(m=>({provider:m.provider,account_email:m.account_email,message_id:m.message_id})),unmatched_messages:state.inbox.filter(m=>!m.application_id).map(m=>({id:m.id,subject:m.subject,company:m.company,application_url:m.application_url||null}))};
+ return {account_sync:state.account_sync,applications:state.jobs.map(j=>({id:j.id,source:j.source,url:j.url,title:j.title,company:j.company,status:j.status,source_status:j.source_status||null})),known_messages:state.inbox.map(m=>({provider:m.provider,account_email:m.account_email,message_id:m.message_id})),unmatched_messages:state.inbox.filter(m=>!m.dismissed_at&&!m.application_id).map(m=>({id:m.id,subject:m.subject,company:m.company,application_url:m.application_url||null}))};
 }
 export async function ingestAccountUpdates(db,owner,input){
  noCredentials(input);
@@ -104,7 +104,7 @@ export async function ingestAccountUpdates(db,owner,input){
   state.inbox.unshift(message);result.messages_added++;
   privateEvent(state,'email_received',`${message.company||message.from}: ${message.subject}`,message.application_id);
  }
- const chronological=[...state.inbox].sort((a,b)=>Date.parse(a.received_at)-Date.parse(b.received_at)||a.id.localeCompare(b.id));
+ const chronological=state.inbox.filter(m=>!m.dismissed_at).sort((a,b)=>Date.parse(a.received_at)-Date.parse(b.received_at)||a.id.localeCompare(b.id));
  const mailLinks=indexMailLinks(state);
  // Receipts anchor conversations even when Gmail returns the newest replies first.
  for(const message of chronological){
@@ -116,7 +116,7 @@ export async function ingestAccountUpdates(db,owner,input){
  }
  // Reconcile earlier messages against applications found later in the batch.
  for(const message of chronological){if(!message.application_id&&!message.match_locked){const match=matchMail(state,message,mailLinks);message.match_reason=match.reason;if(match.job){applyMessageStatus(state,message,match.job);rememberMailLinks(mailLinks,match.job,message);}}}
- result.unmatched=state.inbox.filter(m=>!m.application_id).length;
+ result.unmatched=state.inbox.filter(m=>!m.dismissed_at&&!m.application_id).length;
  if(input.provider==='wellfound'&&input.profile){
   for(const key of ['name','education','graduation','skills','projects','portfolio','summary'])if(input.profile[key])state.profile[key]=clean(input.profile[key],3000);
  }
@@ -126,6 +126,12 @@ export async function ingestAccountUpdates(db,owner,input){
 }
 export function updateInboxItem(state,id,input){
  const item=(state.inbox||[]).find(m=>m.id===id);if(!item)throw Error('Message not found.');
+ if(Object.hasOwn(input,'dismissed')){
+  if(typeof input.dismissed!=='boolean')throw Error('dismissed must be true or false.');
+  if(input.dismissed)item.dismissed_at ||= stamp();else delete item.dismissed_at;
+  return {ok:true,dismissed:input.dismissed};
+ }
+ if(item.dismissed_at)throw Error('Restore this message before editing it.');
  if(Object.hasOwn(input,'reviewed'))item.reviewed=input.reviewed===true;
  if(Object.hasOwn(input,'application_id')){
   if(input.application_id&&!state.jobs.some(j=>j.id===input.application_id))throw Error('Application not found in your workspace.');
@@ -133,6 +139,6 @@ export function updateInboxItem(state,id,input){
   item.match_locked=true;item.match_reason='manual';
  }
  if(input.create_application===true){if(item.application_id)throw Error('This message is already linked to an application.');const created=createMailApplication(state,item,{company:clean(input.company,250),role:clean(input.role,250)});item.application_id=created.job.id;item.match_locked=true;item.match_reason='manual';}
- if(item.application_id)for(const message of (state.inbox||[]).filter(m=>m.application_id===item.application_id).sort((a,b)=>Date.parse(a.received_at)-Date.parse(b.received_at)))applyMessageStatus(state,message,state.jobs.find(j=>j.id===item.application_id));
+ if(item.application_id)for(const message of (state.inbox||[]).filter(m=>!m.dismissed_at&&m.application_id===item.application_id).sort((a,b)=>Date.parse(a.received_at)-Date.parse(b.received_at)))applyMessageStatus(state,message,state.jobs.find(j=>j.id===item.application_id));
  return {ok:true};
 }
